@@ -12,7 +12,7 @@ const BOSS_CONFIG = {
     flipWarnMs: 1000,       // 翻转预警时长（红色闪烁提示，给玩家躲避窗口）
     spawnInterval: 15000,   // 释放小怪间隔 15s（B2 接入：空中丢下）
     moveSpeed: 7,           // 移动速度（px/帧@60fps，可配置，用户调参）
-    scale: 0.75,            // 绘制缩放（帧 270×304 → 约 202×228，用户调参）
+    scale: 0.48,            // 绘制缩放（新素材帧 504×576 → 约 242×276，与旧图视觉尺寸对齐，用户调参）
     waveAmp: 150,           // 波浪振幅（px，用户调参）
     wavePeriod: 1500,       // 波浪周期（ms，用户调参）
     roundTime: 500000,      // 对局 500 秒
@@ -32,23 +32,6 @@ function buildBossFrames(img, cols, rows) {
     }
     return frames;
 }
-
-// death 素材（boss_death1.png 1280×720）精灵为非均匀排布（透视缩小：逐帧变小、间距递减），
-// 按等分网格裁剪会串帧（帧右缘被切、下一帧左缘带残影）。
-// 以下为逐帧实测包围盒导出的自定义帧窗口：统一 240×330，上排 y=0 / 下排 y=300，底部对齐，
-// 保证死亡缩小消失过程位置稳定、无残影无切边。
-const DEATH_FRAMES = [
-    { x: 40,   y: 0,   w: 240, h: 330 },   // 上排 1（精灵 x39-282）
-    { x: 324,  y: 0,   w: 240, h: 330 },   // 上排 2（332-557）
-    { x: 587,  y: 0,   w: 240, h: 330 },   // 上排 3（604-811）
-    { x: 831,  y: 0,   w: 240, h: 330 },   // 上排 4（859-1043）
-    { x: 1040, y: 0,   w: 240, h: 330 },   // 上排 5（1092-1246）
-    { x: 42,   y: 300, w: 240, h: 330 },   // 下排 1（86-239）
-    { x: 306,  y: 300, w: 240, h: 330 },   // 下排 2（358-495）
-    { x: 574,  y: 300, w: 240, h: 330 },   // 下排 3（634-754）
-    { x: 839,  y: 300, w: 240, h: 330 },   // 下排 4（911-1007）
-    { x: 1040, y: 300, w: 240, h: 330 },   // 下排 5（1128-1206 消散碎片）
-];
 
 class BossKing {
     constructor() {
@@ -74,17 +57,16 @@ class BossKing {
         // 素材加载（onload 后帧表就绪）
         this.sheets = {};
         const defs = [
-            ['fly', '../fn-image/boss/boss_fly1.png', 4, 2],
-            ['spawn', '../fn-image/boss/boss_spawn1.png', 5, 2],
-            ['hurt', '../fn-image/boss/boss_hurt1.png', 3, 2],
-            ['death', '../fn-image/boss/boss_death1.png', 5, 2],
+            ['fly', '../fn-image/boss/boss_fly2.png', 4, 2],
+            ['spawn', '../fn-image/boss/boss_spawn2.png', 5, 2],
+            ['hurt', '../fn-image/boss/boss_hurt2.png', 3, 2],
+            ['death', '../fn-image/boss/boss_death2.png', 5, 2],
         ];
         defs.forEach(([key, src, cols, rows]) => {
             const img = new Image();
             this.sheets[key] = null;   // onload 前占位（draw 空判跳过）
             img.onload = () => {
-                // death 素材精灵非均匀排布 → 用实测自定义帧窗口；其余按网格等分
-                const frames = key === 'death' ? DEATH_FRAMES : buildBossFrames(img, cols, rows);
+                const frames = buildBossFrames(img, cols, rows);   // 新素材排布均匀，统一等分切帧
                 // 白色剪影版（受击频闪用：只染精灵本体轮廓，不出现方块罩）
                 const white = BossKing.makeWhiteSilhouette(img);
                 this.sheets[key] = { img, white, frames };
@@ -161,8 +143,8 @@ class BossKing {
         // B2：释放小怪计时（15s——先锁定 BOSS 所在格，播释放动画，播完空降）
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
-            const bcx = this.px + (270 * BOSS_CONFIG.scale) / 2;
-            const bcy = this.py + (304 * BOSS_CONFIG.scale) / 2;
+            const bcx = this.px + (435 * BOSS_CONFIG.scale) / 2;
+            const bcy = this.py + (435 * BOSS_CONFIG.scale) / 2;
             const mx = bcx - OFFSET_X, my = bcy - OFFSET_Y;
             const raw = this._rawCell();   // BOSS 中心所在格（未 clamp）
             // 中心未深入图内 0.5 格（含完全出图/贴边）→ 挂起（飞回图内深处后下一帧自动触发）
@@ -226,8 +208,8 @@ class BossKing {
 
     // BOSS 中心所在格（未 clamp——用于地图内/外判定）
     _rawCell() {
-        const bcx = this.px + (270 * BOSS_CONFIG.scale) / 2;
-        const bcy = this.py + (304 * BOSS_CONFIG.scale) / 2;
+        const bcx = this.px + (435 * BOSS_CONFIG.scale) / 2;
+        const bcy = this.py + (435 * BOSS_CONFIG.scale) / 2;
         return { col: Math.round((bcx - OFFSET_X) / CELL_SIZE), row: Math.round((bcy - OFFSET_Y) / CELL_SIZE) };
     }
 
@@ -346,7 +328,7 @@ class BossMinion extends Ghost {
         super(col, row);
         this.name = 'BossMinion';
         this.minionSheets = {};
-        [['walk', '../fn-image/boss/minion_walk1.png', 4, 2], ['stun', '../fn-image/boss/minion_stun1.png', 3, 2]].forEach(([k, src, cols, rows]) => {
+        [['walk', '../fn-image/boss/minion_walk2.png', 4, 2], ['stun', '../fn-image/boss/minion_stun2.png', 3, 2]].forEach(([k, src, cols, rows]) => {
             const img = new Image();
             this.minionSheets[k] = { img, cols, rows, loaded: false };
             img.onload = () => { this.minionSheets[k].loaded = true; };

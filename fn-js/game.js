@@ -98,6 +98,7 @@ class Game {
         // 关卡进度状态
         this.mode = 'menu';               // 'menu' | 'playing'
         this.levelIndex = 0;              // 当前关卡在 LEVELS 中的索引
+        this.roundLabel = 'ROUND 1';      // HUD 回合标签（loadLevel 时取关卡配置 name；彩蛋关不占号）
         this.unlockedIndex = UNLOCK_ALL ? LEVELS.length - 1 : loadProgress();  // 已解锁最大索引（UNLOCK_ALL 测试开关可全解锁）
         this.menuCursor = 0;              // 菜单光标位置
         this._levelClearTimer = 0;        // 通关停留计时(ms)
@@ -146,6 +147,9 @@ class Game {
         this.mode = 'playing';
         this.testMode = false;   // 确保离开测试地图
         const config = getLevelConfig(index);
+        // ROUND 显示用关卡配置名（数据驱动）：普通关 'ROUND N' / 彩蛋 'BONUS N' / BOSS 关
+        // 彩蛋关不占 ROUND 序号（levels.js 中 name 已按普通关序号编排），修复"第5关显 ROUND 6"
+        this.roundLabel = (config && config.name) ? config.name : ('ROUND ' + (index + 1));
         this._resetRoundState();
         
         if (config.type === 'bonus') {
@@ -239,6 +243,7 @@ class Game {
     _startTestMap() {
         this.testMode = true;
         this.levelIndex = -1;          // 不占正常关卡索引
+        this.roundLabel = 'TEST';      // 沙盒不显示 ROUND 序号（避免沿用上一关标签误导）
         this.mode = 'playing';
         this._testTool = null;         // 进入沙盒时清空工具
         this._portalPlacing = null;    // 清空传送门放置状态
@@ -1220,8 +1225,8 @@ class Game {
             ctx.lineWidth = 4;
             ctx.strokeText(hearts, OFFSET_X, y);
             ctx.fillText(hearts, OFFSET_X, y);
-            // 回合数（当前关卡序号，居 hearts 与 TIME 之间；固定 x 防止心数变化导致跳动）
-            const roundText = 'ROUND ' + (this.levelIndex + 1);
+            // 回合数（居 hearts 与 TIME 之间；固定 x 防止心数变化导致跳动）——用关卡配置名（彩蛋关不占号）
+            const roundText = this.roundLabel || ('ROUND ' + (this.levelIndex + 1));
             ctx.font = '16px Arial';
             ctx.fillStyle = '#7fd7ff';
             ctx.lineWidth = 4;
@@ -1549,7 +1554,10 @@ class Game {
         map.initEmpty();
         enemies.length = 0; blackHoles.length = 0; respawnQueue.length = 0;
         if (typeof items !== 'undefined') items.length = 0;
+        // 生命值跨关保留（与 _startNormalRound 同规则）：BOSS 关损血不回满
+        const prevLives = (player && typeof player.lives === 'number' && player.lives > 0) ? player.lives : 2;
         player = new Player(3, 3);
+        player.lives = prevLives;
         gameInput.updatePlayer(player);
         gameInput.enabled = true;
         this.timeLeft = BOSS_CONFIG.roundTime;   // 500 秒
@@ -1586,7 +1594,8 @@ class Game {
         map = new Map(this.ctx, { skipDecor: true });
         map.initEmpty();
         
-        // 闪烁期间不创建玩家
+        // 闪烁期间不创建玩家（先保存 lives：彩蛋关不洗掉普通关损血，翻牌阶段恢复）
+        this._bonusPrevLives = (player && typeof player.lives === 'number' && player.lives > 0) ? player.lives : 2;
         player = null;
         gameInput.enabled = false;
         
@@ -1641,8 +1650,9 @@ class Game {
                     console.log('[Bonus][LOG] 翻牌阶段开始（限时30秒）：走格子按 J 翻脚下格');
                     this.bonusPhaseTimer = BONUS_PLAY_DURATION;
                     this.timeLeft = BONUS_PLAY_DURATION;
-                    // 创建玩家（闪烁结束后才出现）
+                    // 创建玩家（闪烁结束后才出现）——恢复普通关带来的生命值（跨关保留）
                     player = new Player(3, 3);
+                    player.lives = (this._bonusPrevLives && this._bonusPrevLives > 0) ? this._bonusPrevLives : 2;
                     if (gameInput) gameInput.updatePlayer(player);
                     gameInput.enabled = true;
                     // 水果格恢复白色

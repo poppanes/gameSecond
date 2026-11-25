@@ -93,8 +93,8 @@ class GameInput extends InputHandler {
             game.menuKeyDown(code);
             return;
         }
-        // 暂停：P 键切换（所有游玩模式）；暂停中所有按键交给暂停面板
-        if (game && game.mode !== 'menu') {
+        // 暂停：P 键切换（游玩模式）；测试模式 P 归碰撞盒开关（走 testKeys，不触发暂停）
+        if (game && game.mode !== 'menu' && !game.testMode) {
             if (code === 'KeyP') { game.togglePause(); return; }
             if (game.paused) {
                 if (game.pauseKeyDown(code)) return;
@@ -104,7 +104,7 @@ class GameInput extends InputHandler {
         if (game && game.testMode) {
             const testKeys = ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit8',
                               'KeyQ','KeyE','KeyR','KeyT','KeyC','KeyG','KeyF',
-                              'KeyI','KeyO','Digit6','Digit7',
+                              'KeyI','KeyO','KeyP','Digit6','Digit7',
                               'Escape','Backspace'];
             if (testKeys.includes(code)) {
                 game.testKeyDown(code);

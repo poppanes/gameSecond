@@ -2057,6 +2057,87 @@ T('Z31b: 箱挪走露出白格 → 不胜利（需补翻）', map.areAllFlipped(
 
 enemies.length = 0; game.testMode = false;
 
+// --- Z34: HUD 回合标签——用关卡配置名（彩蛋关不占 ROUND 序号，修复"第5关显 ROUND 6"）---
+game.testMode = false;
+game.loadLevel(0);   // 第 1 关
+T('Z34a: 第 1 关标签 ROUND 1', game.roundLabel === 'ROUND 1');
+game.loadLevel(4);   // LEVELS[4] = BONUS 1（彩蛋，不占号）
+T('Z34b: 彩蛋关标签 BONUS 1（不占 ROUND 号）', game.roundLabel === 'BONUS 1');
+game.loadLevel(5);   // 第 5 个普通关（用户报错场景：原显 ROUND 6）
+T('Z34c: 第 5 关标签 ROUND 5（修复点）', game.roundLabel === 'ROUND 5');
+game.loadLevel(9);   // LEVELS[9] = BONUS 2
+T('Z34d: 第二个彩蛋标签 BONUS 2', game.roundLabel === 'BONUS 2');
+game.loadLevel(10);  // 第 9 个普通关（前面 2 个彩蛋不占号：10-2+1=9）
+T('Z34e: 彩蛋后首关标签 ROUND 9', game.roundLabel === 'ROUND 9');
+game.loadLevel(37);  // LEVELS[37] = BOSS 幽灵王
+T('Z34f: BOSS 关标签', game.roundLabel === 'BOSS 幽灵王');
+// 全量扫描：所有普通关 name 与 roundLabel 一致、彩蛋不占号
+let z34ok = true, z34bad = '';
+let z34expect = 0;
+for (let zi = 0; zi < LEVELS.length; zi++) {
+    if (LEVELS[zi].type !== 'normal') continue;   // 彩蛋/BOSS 跳过（不占 ROUND 号）
+    z34expect++;
+    if (LEVELS[zi].name !== 'ROUND ' + z34expect) { z34ok = false; z34bad = LEVELS[zi].name + ' 应为 ROUND ' + z34expect; break; }
+}
+T('Z34g: 全 30 个普通关 ROUND 序号连续无错位', z34ok && z34expect === 30);
+if (!z34ok) console.log('[Z34g] ' + z34bad);
+game.testMode = false;
+
+// --- Z35: 生命值跨关保留——彩蛋关/BOSS 关不再洗回满血 ---
+game.testMode = false;
+// Z35a: 损血进 BOSS 关 → lives 保留
+game.loadLevel(5); player.lives = 1;   // 第 5 关损血到 1
+game.loadLevel(37);                     // 进 BOSS 关
+T('Z35a: 损血进 BOSS 关 → lives=1 保留', player && player.lives === 1);
+// Z35b: 损血进彩蛋关 → 翻牌阶段 lives 保留
+game.loadLevel(5); player.lives = 1;
+game.loadLevel(4);                      // 进彩蛋（闪烁阶段 player=null，lives 存 _bonusPrevLives）
+T('Z35b-1: 彩蛋闪烁阶段 _bonusPrevLives=1', game._bonusPrevLives === 1);
+game.bonusPhaseTimer = 0; game.update(50);   // 推进到翻牌阶段（创建玩家并恢复 lives）
+T('Z35b-2: 彩蛋翻牌阶段 lives=1 保留', player && player.lives === 1);
+// Z35c: 彩蛋结束进下一普通关 → lives 仍保留
+game.loadLevel(5);
+T('Z35c: 彩蛋后进 ROUND 5 → lives=1 保留', player && player.lives === 1);
+// Z35d: 满血进关 → 仍为满血 2（回归）
+game.loadLevel(5); player.lives = 2;
+game.loadLevel(6);
+T('Z35d: 满血进下一关 → lives=2 不变', player && player.lives === 2);
+game.testMode = false;
+
+// --- Z37: BOSS 新素材接入校验（文件存在 + 排布参数与代码一致）---
+const z37fs = (typeof require === 'function') ? require('fs') : null;
+if (z37fs) {
+    const z37files = ['boss_fly2.png','boss_spawn2.png','boss_hurt2.png','boss_death2.png','minion_walk2.png','minion_stun2.png'];
+    T('Z37a: 6 张新素材文件全部存在', z37files.every(f => { try { z37fs.statSync('fn-image/boss/' + f); return true; } catch (e) { return false; } }));
+    const z37src = z37fs.readFileSync('fn-js/boss.js', 'utf8');
+    T('Z37b: boss.js 已引用新素材（无 *1.png 残留）', z37files.every(f => z37src.indexOf(f) >= 0) && z37src.indexOf('boss_fly1.png') < 0 && z37src.indexOf('minion_walk1.png') < 0);
+    const z37wh = f => { const b = z37fs.readFileSync('fn-image/boss/' + f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+    const z37fly = z37wh('fn-image/boss/boss_fly2.png');
+    T('Z37c: 新移动表 2016×1152（4×2 → 帧 504×576）', z37fly[0] === 2016 && z37fly[1] === 1152 && Math.abs(504 * 0.48 - 242) < 1);
+    T('Z37d: scale=0.48 与帧尺寸换算一致', z37src.indexOf('scale: 0.48') >= 0);
+} else {
+    T('Z37: 非文件系统环境跳过', true);
+}
+
+// --- Z36: 测试模式 P 键冲突修复——测试模式 P=碰撞盒开关（不触发暂停）；游玩模式 P=暂停 ---
+game.testMode = false;
+game.loadLevel(0);   // 游玩模式
+game.paused = false;
+const z36prev = game._showHitboxes;
+gameInput.onKeyDown('KeyP');
+T('Z36a: 游玩模式 P → 暂停触发', game.paused === true);
+gameInput.onKeyDown('KeyP');
+T('Z36b: 再按 P → 暂停解除', game.paused === false);
+game._startTestMap();   // 测试模式
+game.paused = false;
+const z36h0 = !!game._showHitboxes;
+gameInput.onKeyDown('KeyP');
+T('Z36c: 测试模式 P → 碰撞盒开关翻转（不触发暂停）', !!game._showHitboxes === !z36h0 && game.paused === false);
+gameInput.onKeyDown('KeyP');
+T('Z36d: 再按 P → 碰撞盒开关翻回', !!game._showHitboxes === z36h0 && game.paused === false);
+game._showHitboxes = z36prev;   // 还原
+game.testMode = false; game.paused = false;
+
 // --- Z33: 全怪类同格攻击矩阵（正常同格咬 / 被拾取不咬 / 硬直不咬；玩家拾取不影响其余怪）---
 game.testMode = true; game._startTestMap(); map.setPortals([]);
 enemies.length = 0; if (typeof blackHoles !== 'undefined') blackHoles.length = 0;

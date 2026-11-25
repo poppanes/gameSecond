@@ -255,8 +255,8 @@ class Enemy {
 
             // [BOSS] 投掷怪（玩家丢出，非撞飞反弹）命中 BOSS 包围盒 → 掉血 + 投掷怪击碎消失
             if (this.flying && !this.bouncing && typeof bossKing !== 'undefined' && bossKing) {
-                const bw = 270 * BOSS_CONFIG.scale;    // 与 draw 的帧宽一致（270×scale）——判定盒=视觉盒
-                const bh = 304 * BOSS_CONFIG.scale;    // 与 draw 的帧高一致（304×scale）
+                const bw = 435 * BOSS_CONFIG.scale;    // 与 boss.js 碰撞中心基准一致（新素材精灵本体 435×435）
+                const bh = 435 * BOSS_CONFIG.scale;
                 const ccxx = this.pixelX + this.size / 2, ccyy = this.pixelY + this.size / 2;
                 if (ccxx > bossKing.px && ccxx < bossKing.px + bw && ccyy > bossKing.py && ccyy < bossKing.py + bh) {
                     bossKing.takeDamage(BOSS_CONFIG.hitDamage);
