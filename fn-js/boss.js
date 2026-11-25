@@ -12,7 +12,7 @@ const BOSS_CONFIG = {
     flipWarnMs: 1000,       // 翻转预警时长（红色闪烁提示，给玩家躲避窗口）
     spawnInterval: 15000,   // 释放小怪间隔 15s（B2 接入：空中丢下）
     moveSpeed: 7,           // 移动速度（px/帧@60fps，可配置，用户调参）
-    scale: 0.48,            // 绘制缩放（新素材帧 504×576 → 约 242×276，与旧图视觉尺寸对齐，用户调参）
+    scale: 0.48,            // 绘制缩放基准（四态均用 1280×720 新图，帧 256~427×360，各表自带倍率 1.58~1.95 补偿并对齐旧图落位，用户调参）
     waveAmp: 150,           // 波浪振幅（px，用户调参）
     wavePeriod: 1500,       // 波浪周期（ms，用户调参）
     roundTime: 500000,      // 对局 500 秒
@@ -24,11 +24,16 @@ const BOSS_CONFIG = {
 };
 
 // 帧表构建：行优先序列（行 0 帧 0..cols-1 → 行 1 帧 cols..）
-function buildBossFrames(img, cols, rows) {
+// winX（可选）：每帧窗口左上角 x 的实测数组（长度 cols×rows）——用于精灵不规则排布的表
+//（如 death1 精灵紧凑排布、跨越等分格线，等分切帧会把邻帧边缘切进画面）：帧仍等大 fw×fh，
+// 仅窗口原点跟内容走 → 绘制缩放/每表倍率/命中盒语义不变。缺省按等分切帧。
+function buildBossFrames(img, cols, rows, winX) {
     const fw = img.width / cols, fh = img.height / rows;
     const frames = [];
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        frames.push({ x: c * fw, y: r * fh, w: fw, h: fh });
+        const i = r * cols + c;
+        const x = (winX && winX[i] != null) ? winX[i] : c * fw;
+        frames.push({ x, y: r * fh, w: fw, h: fh });
     }
     return frames;
 }
@@ -56,20 +61,27 @@ class BossKing {
         this._leftTouched = false;             // [LOG] 左缘触碰打点标志
         // 素材加载（onload 后帧表就绪）
         this.sheets = {};
+        // [key, src, cols, rows, drawScale, dx, dy]：后三项可选（默认 1/0/0）
+        // 2026-11-25 全套换新图（1280×720，帧 256~427×360，精灵占帧远小于旧 *2 图）：
+        // 每表倍率/平移按"精灵本体（首行无小怪/粒子帧）可见尺寸与落位对齐被替换旧图"实测反推；
+        // spawn 用 spawn3（原 boss_stun4，吐小怪动画，用户已改名）；命中盒 435×scale 按屏幕像素标定，不受换图影响
         const defs = [
-            ['fly', '../fn-image/boss/boss_fly2.png', 4, 2],
-            ['spawn', '../fn-image/boss/boss_spawn2.png', 5, 2],
-            ['hurt', '../fn-image/boss/boss_hurt2.png', 3, 2],
-            ['death', '../fn-image/boss/boss_death2.png', 5, 2],
+            ['fly', '../fn-image/boss/boss_fly4.png', 4, 2, 1.86, -23, -39],
+            ['spawn', '../fn-image/boss/boss_spawn3.png', 5, 2, 1.95, -2, -60],
+            ['hurt', '../fn-image/boss/boss_hurt3.png', 3, 2, 1.66, 16, -10],
+            // death3 精灵不规则紧凑排布（实测内容段 39..283 / 333..557 / 604..812 / 860..1043 / 1093..1247 均跨等分格线），
+            // 等分切帧会把邻帧边缘切进画面（残留边）→ 第 8 项为每帧窗口 x 实测值（按内容中心定位、噪声碎点剔除）；
+            // 窗口允许越过图右缘（canvas 对源矩形越界部分按透明等比处理），末帧不再把上一帧尾巴切进来
+            ['death', '../fn-image/boss/boss_death3.png', 5, 2, 1.58, 0, 12, [33, 317, 580, 824, 1044, 35, 300, 567, 775, 1039]],
         ];
-        defs.forEach(([key, src, cols, rows]) => {
+        defs.forEach(([key, src, cols, rows, scale = 1, dx = 0, dy = 0, winX = null]) => {
             const img = new Image();
             this.sheets[key] = null;   // onload 前占位（draw 空判跳过）
             img.onload = () => {
-                const frames = buildBossFrames(img, cols, rows);   // 新素材排布均匀，统一等分切帧
+                const frames = buildBossFrames(img, cols, rows, winX);   // winX 缺省 → 等分切帧
                 // 白色剪影版（受击频闪用：只染精灵本体轮廓，不出现方块罩）
                 const white = BossKing.makeWhiteSilhouette(img);
-                this.sheets[key] = { img, white, frames };
+                this.sheets[key] = { img, white, frames, scale, dx, dy };
             };
             img.src = src;
         });
@@ -279,12 +291,14 @@ class BossKing {
         } else {
             frame = frames[Math.floor(this.animClock / 120) % frames.length];
         }
-        const w = frame.w * BOSS_CONFIG.scale, h = frame.h * BOSS_CONFIG.scale;
-        ctx.drawImage(sheet.img, frame.x, frame.y, frame.w, frame.h, this.px, this.py, w, h);
+        const s = (sheet.scale || 1) * BOSS_CONFIG.scale;   // 每表倍率（fly3 新图精灵占帧小，需放大补偿）
+        const drawX = this.px + (sheet.dx || 0), drawY = this.py + (sheet.dy || 0);
+        const w = frame.w * s, h = frame.h * s;
+        ctx.drawImage(sheet.img, frame.x, frame.y, frame.w, frame.h, drawX, drawY, w, h);
         // 受击闪烁：白色剪影叠加，只频闪 BOSS 本体（原 fillRect 方块罩因帧窗口大于精灵而显得是超大方块）
         if (this.state === 'hurt' && sheet.white && Math.floor(this.hurtTimer / 100) % 2 === 0) {
             ctx.globalAlpha = 0.85;
-            ctx.drawImage(sheet.white, frame.x, frame.y, frame.w, frame.h, this.px, this.py, w, h);
+            ctx.drawImage(sheet.white, frame.x, frame.y, frame.w, frame.h, drawX, drawY, w, h);
             ctx.globalAlpha = 1;
         }
     }
@@ -328,9 +342,11 @@ class BossMinion extends Ghost {
         super(col, row);
         this.name = 'BossMinion';
         this.minionSheets = {};
-        [['walk', '../fn-image/boss/minion_walk2.png', 4, 2], ['stun', '../fn-image/boss/minion_stun2.png', 3, 2]].forEach(([k, src, cols, rows]) => {
+        // [k, src, cols, rows, drawScale]：2026-11-25 用户自换 *1 代小怪图（1280×720，戴皇冠，与 BOSS *4 同风格）：
+        // walk1 4×2、精灵占帧宽 74.1% → 倍率 1.35 对齐旧 walk2（≈满格宽）；stun1 实为 3×2（按 4 列切会切坏）、占 75.4% → 1.13 对齐旧 stun2（85% 格宽）
+        [['walk', '../fn-image/boss/minion_walk1.png', 4, 2, 1.35], ['stun', '../fn-image/boss/minion_stun1.png', 3, 2, 1.13]].forEach(([k, src, cols, rows, scale = 1]) => {
             const img = new Image();
-            this.minionSheets[k] = { img, cols, rows, loaded: false };
+            this.minionSheets[k] = { img, cols, rows, scale, loaded: false };
             img.onload = () => { this.minionSheets[k].loaded = true; };
             img.src = src;
         });
@@ -478,7 +494,10 @@ class BossMinion extends Ghost {
         const f = Math.floor(performance.now() / 120) % (sheet.cols * sheet.rows);
         const fw = sheet.img.width / sheet.cols, fh = sheet.img.height / sheet.rows;
         const fx = (f % sheet.cols) * fw, fy = Math.floor(f / sheet.cols) * fh;
-        ctx.drawImage(sheet.img, fx, fy, fw, fh, this.pixelX, this.pixelY, CELL_SIZE - BORDER_WIDTH * 2, CELL_SIZE - BORDER_WIDTH * 2);
+        const base = CELL_SIZE - BORDER_WIDTH * 2;
+        const ms = sheet.scale || 1;
+        const mo = (base - base * ms) / 2;   // 放大补偿时居中（walk 倍率 1 → 偏移 0，行为不变）
+        ctx.drawImage(sheet.img, fx, fy, fw, fh, this.pixelX + mo, this.pixelY + mo, base * ms, base * ms);
     }
 }
 
