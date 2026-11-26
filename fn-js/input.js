@@ -123,6 +123,9 @@ class GameInput extends InputHandler {
             return;
         }
         
+        // 角色死亡链中（晕倒→倒地→躺平→消失）：禁用一切操作——移动已被 _startDeath 锁死，J/K 等动作键在此一并封死
+        if (this.player && this.player.dying) return;
+        
         // 方向键：入栈（后按的优先），并立即响应（不等下一帧）
         const dir = this._codeToDir(code);
         if (dir) {

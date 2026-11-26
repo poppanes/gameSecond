@@ -15,9 +15,9 @@
 //   UserAuth.isLoggedIn()       — 是否已登录非游客
 //   UserAuth.isGuest()          — 是否游客
 //   UserAuth.requestProfile()   — 按需获取昵称头像（Web=行内改名；微信=授权组件）
-//   UserAuth.saveKV(k, v) / UserAuth.loadKV(k, def) — 平台无关持久化通道
-//       （现有 HI-SCORE 'fn_hi'、关卡进度 'gameSecond_progress_v1'
-//         迁移到该通道的时机 = 首个小程序接入阶段，届时一并切换）
+//   UserAuth.saveKV(k, v) / UserAuth.loadKV(k, def) / UserAuth.removeKV(k) — 平台无关持久化通道
+//       （已接入 2026-11-26：HI-SCORE 'fn_hi'、关卡进度 'gameSecond_progress_v1'、累计总分钱包 'fn_score'
+//         均经此通道读写；小程序接入阶段只需实现各平台适配器的 KV 三件套，游戏侧零改动）
 // ============================================================
 
 // ---------- 统一 User 结构 ----------
@@ -83,6 +83,7 @@ const UserAuth = {
     // 平台无关 KV 持久化（未来分数/进度/云存档统一走这里）
     saveKV(key, value) { return this._adapter.saveKV(key, value); },
     loadKV(key, fallback) { return this._adapter.loadKV(key, fallback); },
+    removeKV(key) { return this._adapter.removeKV(key); },
 };
 
 // ---------- Web 游客适配器（当前默认实现）----------
@@ -129,6 +130,7 @@ const WebGuestAdapter = {
             return v === null ? fallback : v;
         } catch (e) { return fallback; }
     },
+    removeKV(key) { try { localStorage.removeItem(key); } catch (e) {} },
 
     _persist(u) { try { localStorage.setItem(USER_KEY, JSON.stringify(u)); } catch (e) {} },
 };
@@ -148,6 +150,7 @@ const WebGuestAdapter = {
 //     requestProfile(user) { /* 弹授权组件，回填 user.name/avatar 并持久化 */ },
 //     saveKV(key, value) { /* wx.setStorageSync(key, value) */ },
 //     loadKV(key, fallback) { /* const v = wx.getStorageSync(key); return v === '' ? fallback : v; */ },
+//     removeKV(key) { /* wx.removeStorageSync(key) */ },
 // };
 
 // 启动即初始化（Web 游客恢复为纯本地同步操作，无网络请求）

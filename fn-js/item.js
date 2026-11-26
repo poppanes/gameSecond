@@ -5,11 +5,11 @@ const items = [];
 
 // 道具类型定义（2026-10-12 补给类换皮：樱桃→香蕉 / 苹果→橙子 / 桃子→火龙果，与素材包定版对齐）
 const ITEM_TYPES = {
-    banana:    { name: '香蕉',    src: '../fn-image/item/banana.png',      category: 'fruit',  score: 100 },
-    orange:    { name: '橙子',    src: '../fn-image/item/orange.png',      category: 'fruit',  score: 200 },
-    dragonfruit:{ name: '火龙果', src: '../fn-image/item/dragonfruit.png', category: 'fruit',  score: 400 },
-    watermelon:{ name: '西瓜',    src: '../fn-image/item/watermelon.png',  category: 'fruit',  score: 800 },
-    icecream:  { name: '雪糕饮料', src: '../fn-image/item/icecream.png',   category: 'fruit',  score: 5000 },
+    banana:    { name: '香蕉',    src: '../fn-image/item/banana.png',      category: 'fruit',  score: 2 },
+    orange:    { name: '橙子',    src: '../fn-image/item/orange.png',      category: 'fruit',  score: 4 },
+    dragonfruit:{ name: '火龙果', src: '../fn-image/item/dragonfruit.png', category: 'fruit',  score: 6 },
+    watermelon:{ name: '西瓜',    src: '../fn-image/item/watermelon.png',  category: 'fruit',  score: 8 },
+    icecream:  { name: '雪糕饮料', src: '../fn-image/item/icecream.png',   category: 'fruit',  score: 10 },
     time:      { name: '沙漏',  src: '../fn-image/item/time.png',        category: 'time',   score: 0,
                  particles: 'cyan' },
     hammer:    { name: '铁锤',  src: '../fn-image/item/hammer.png',      category: 'hammer', score: 0 },

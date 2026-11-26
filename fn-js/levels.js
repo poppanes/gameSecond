@@ -5,7 +5,7 @@
 //   1. 难度曲线 = 混合（台阶式：1-5回合为台阶1，6-10回合为台阶2）
 //   2. 怪物配置 = 按下方 LEVELS 精确指定
 //   3. 地图尺寸不变（8×7）
-//   4. 关卡选择菜单 + localStorage 持久化解锁进度
+//   4. 关卡选择菜单 + UserAuth 通道持久化解锁进度
 //   5. 无限重试本关，通关当前关卡才解锁下一关卡
 //
 // 节点顺序（12 个）：第1~4回合 → 特殊关卡-1 → 第5~8回合 → 特殊关卡-2 → 第9~10回合
@@ -40,7 +40,13 @@ const ENEMY_NAMES = {
 // 难度台阶对应的时间限制（毫秒）
 const TIER_TIME = {
     1: 150000,   // 台阶1（1-5回合）
-    2: 120000,   // 台阶2（6-10回合，时间更紧）
+    2: 140000,   // 台阶2（6-10回合，时间更紧）
+    3: 130000,
+    4: 120000,
+    5: 110000,
+    6: 100000,
+    7: 80000,
+    8: 70000,
 };
 
 // ============================================
@@ -182,7 +188,7 @@ const LEVELS = [
         "...S....",
       ] },
     //11
-    { id: 13, name: 'ROUND 11', type: 'normal', tier: 2, enemies: { Spider: 1, Ghost: 1 },
+    { id: 13, name: 'ROUND 11', type: 'normal', tier: 3, enemies: { Spider: 1, Ghost: 1 },
       layout: [
         ".....S..",
         ".....H..",
@@ -193,7 +199,7 @@ const LEVELS = [
         "..H.S...",
       ] },
     //12
-    { id: 14, name: 'ROUND 12', type: 'normal', tier: 2, enemies: { Spider: 1, Ghost: 2 },
+    { id: 14, name: 'ROUND 12', type: 'normal', tier: 3, enemies: { Spider: 1, Ghost: 2 },
       layout: [
         "........",
         "..SBSBS.",
@@ -206,7 +212,7 @@ const LEVELS = [
     //Y3
     { id: 15, name: 'BONUS 3', type: 'bonus', tier: 2 },
     //13
-    { id: 16, name: 'ROUND 13', type: 'normal', tier: 2, enemies: { Spider: 1, Octopus: 1, Snowman: 1 },
+    { id: 16, name: 'ROUND 13', type: 'normal', tier: 3, enemies: { Spider: 1, Octopus: 1, Snowman: 1 },
       layout: [
         "........",
         "....B...",
@@ -217,7 +223,7 @@ const LEVELS = [
         "....B...",
       ] },
     //14
-    { id: 17, name: 'ROUND 14', type: 'normal', tier: 2, enemies: { Spider: 1, Ghost: 1, Octopus: 1 },
+    { id: 17, name: 'ROUND 14', type: 'normal', tier: 3, enemies: { Spider: 1, Ghost: 1, Octopus: 1 },
       layout: [
         "........",
         ".SBB....",
@@ -228,7 +234,7 @@ const LEVELS = [
         "....B...",
       ] },
     //15
-    { id: 18, name: 'ROUND 15', type: 'normal', tier: 2, enemies: { Ghost: 1, Octopus: 1, Owl: 1 }, portals:[(0,3),(7,3)],
+    { id: 18, name: 'ROUND 15', type: 'normal', tier: 4, enemies: { Ghost: 1, Octopus: 1, Owl: 1 }, portals:[(0,3),(7,3)],
       layout: [
         "........",
         "..SS.SS.",
@@ -239,7 +245,7 @@ const LEVELS = [
         "........",
       ] },
     //16
-    { id: 19, name: 'ROUND 16', type: 'normal', tier: 2, enemies: { Ghost: 1, Octopus: 1, Snowman: 1 }, portals:[(0,3),(7,3)],
+    { id: 19, name: 'ROUND 16', type: 'normal', tier: 4, enemies: { Ghost: 1, Octopus: 1, Snowman: 1 }, portals:[(0,3),(7,3)],
       layout: [
         "........",
         ".S..S.B.",
@@ -252,7 +258,7 @@ const LEVELS = [
     //Y4
     { id: 20, name: 'BONUS 4', type: 'bonus', tier: 2 },
     //17
-    { id: 21, name: 'ROUND 17', type: 'normal', tier: 2, enemies: { Ghost: 1, Octopus: 1, Snowman: 1  },portals:[(0,3),(7,3)],
+    { id: 21, name: 'ROUND 17', type: 'normal', tier: 4, enemies: { Ghost: 1, Octopus: 1, Snowman: 1  },portals:[(0,3),(7,3)],
       layout: [
         "........",
         "..S..SB.",
@@ -263,7 +269,7 @@ const LEVELS = [
         "........",
       ] },
     //18
-    { id: 22, name: 'ROUND 18', type: 'normal', tier: 2, enemies: { Octopus: 1, Snowman: 2 },portals:[(0,3),(7,3)],
+    { id: 22, name: 'ROUND 18', type: 'normal', tier: 4, enemies: { Octopus: 1, Snowman: 2 },portals:[(0,3),(7,3)],
       layout: [
         "........",
         "..S..S..",
@@ -274,18 +280,18 @@ const LEVELS = [
         "........",
       ] },
     //19
-    { id: 23, name: 'ROUND 19', type: 'normal', tier: 2, enemies: { Spider: 1, Ghost: 1, Snowman: 1 },portals:[(0,3),(7,3)],
+    { id: 23, name: 'ROUND 19', type: 'normal', tier: 5, enemies: { Spider: 1, Ghost: 1, Snowman: 1 },portals:[(0,3),(7,3)],
       layout: [
         "...H....",
         "...H....",
         ".B.HH.HH",
-        "....H.H.",
-        ".B.H...B",
+        "....HBH.",
+        ".B.H....",
         "...H....",
         "...H....",
       ] },
     //20
-    { id: 24, name: 'ROUND 20', type: 'normal', tier: 2, enemies: { Spider: 1, Snowman: 2 },portals:[(0,3),(7,3)],
+    { id: 24, name: 'ROUND 20', type: 'normal', tier: 5, enemies: { Spider: 1, Snowman: 2 },portals:[(0,3),(7,3)],
       layout: [
         "........",
         "........",
@@ -298,7 +304,7 @@ const LEVELS = [
     //Y5
     { id: 25, name: 'BONUS 5', type: 'bonus', tier: 2 },
     //21
-    { id: 26, name: 'ROUND 21', type: 'normal', tier: 2, enemies: {Ghost: 1, Octopus: 1, Snowman: 1 },portals:[(0,3),(7,3)],
+    { id: 26, name: 'ROUND 21', type: 'normal', tier: 6, enemies: {Ghost: 1, Octopus: 1, Snowman: 1 },portals:[(0,3),(7,3)],
       layout: [
         "..S.....",
         ".S..B...",
@@ -309,18 +315,18 @@ const LEVELS = [
         "........",
       ] },
     //22
-    { id: 27, name: 'ROUND 22', type: 'normal', tier: 2, enemies: { Spider: 1, Owl: 1, Snowman: 1 },portals:[(0,3),(7,3)],
+    { id: 27, name: 'ROUND 22', type: 'normal', tier: 6, enemies: { Spider: 1, Owl: 1, Snowman: 1 },portals:[(0,3),(7,3)],
       layout: [
-        "....S...",
+        "....B...",
         "....S...",
         "..BBS.SB",
         "....S.B.",
         "..BBS.SB",
         "....S...",
-        "....S...",
+        "....B...",
       ] },
     //23
-    { id: 28, name: 'ROUND 23', type: 'normal', tier: 2, enemies: { Ghost: 1, Octopus: 1, Snowman: 1 },portals:[(0,1),(7,1),(0,5),(7,5)],
+    { id: 28, name: 'ROUND 23', type: 'normal', tier: 6, enemies: { Ghost: 1, Octopus: 1, Snowman: 1 },portals:[(0,1),(7,1),(0,5),(7,5)],
       layout: [
         "...S....",
         "...S....",
@@ -331,7 +337,7 @@ const LEVELS = [
         "....S...",
       ] },
     //24
-    { id: 29, name: 'ROUND 24', type: 'normal', tier: 2, enemies: { Spider: 1, Octopus: 1, Snowman: 1 },portals:[(0,1),(7,1),(0,5),(7,5)],
+    { id: 29, name: 'ROUND 24', type: 'normal', tier: 6, enemies: { Spider: 1, Octopus: 1, Snowman: 1 },portals:[(0,1),(7,1),(0,5),(7,5)],
       layout: [
         ".....B..",
         "..SSSSS.",
@@ -344,7 +350,7 @@ const LEVELS = [
     //Y6
     { id: 30, name: 'BONUS 6', type: 'bonus', tier: 2 },
     //25
-    { id: 31, name: 'ROUND 25', type: 'normal', tier: 2, enemies: { Spider: 1, Octopus: 1, Snowman: 1 },portals:[(0,3),(7,3)],
+    { id: 31, name: 'ROUND 25', type: 'normal', tier: 7, enemies: { Spider: 1, Octopus: 1, Snowman: 1 },portals:[(0,3),(7,3)],
       layout: [
         "..S..S..",
         "..B..B..",
@@ -355,7 +361,7 @@ const LEVELS = [
         "..S..S..",
       ] },
     //26
-    { id: 32, name: 'ROUND 26', type: 'normal', tier: 2, enemies: { Octopus: 2, Snowman: 1 },portals:[(0,3),(7,3)],
+    { id: 32, name: 'ROUND 26', type: 'normal', tier: 7, enemies: { Octopus: 2, Snowman: 1 },portals:[(0,3),(7,3)],
       layout: [
         "........",
         "..BBBB..",
@@ -366,7 +372,7 @@ const LEVELS = [
         "........",
       ] },
     //27
-    { id: 33, name: 'ROUND 27', type: 'normal', tier: 2, enemies: { Spider: 1, Ghost: 1, Snowman: 1 },portals:[(0,3),(7,3)],
+    { id: 33, name: 'ROUND 27', type: 'normal', tier: 7, enemies: { Spider: 1, Ghost: 1, Snowman: 1 },portals:[(0,3),(7,3)],
       layout: [
         "........",
         "..B.....",
@@ -377,7 +383,7 @@ const LEVELS = [
         "........",
       ] },
     //28
-    { id: 34, name: 'ROUND 28', type: 'normal', tier: 2, enemies: { Spider: 1, Ghost: 1, Snowman: 1 },portals:[(0,1),(7,1),(0,5),(7,5)],
+    { id: 34, name: 'ROUND 28', type: 'normal', tier: 7, enemies: { Spider: 1, Ghost: 1, Snowman: 1 },portals:[(0,1),(7,1),(0,5),(7,5)],
       layout: [
         "..S..S..",
         ".S....S.",
@@ -390,7 +396,7 @@ const LEVELS = [
     //Y7
     { id: 35, name: 'BONUS 7', type: 'bonus', tier: 2 },
     //29
-    { id: 36, name: 'ROUND 29', type: 'normal', tier: 2, enemies: { Owl: 2,Snowman: 1 },portals:[(0,3),(7,3)],
+    { id: 36, name: 'ROUND 29', type: 'normal', tier: 8, enemies: { Owl: 2,Snowman: 1 },portals:[(0,3),(7,3)],
       layout: [
         "....H...",
         ".....B..",
@@ -401,14 +407,14 @@ const LEVELS = [
         "....H...",
       ] },
     //30
-    { id: 37, name: 'ROUND 30', type: 'normal', tier: 2, enemies: { Spider: 1, Snowman: 2 },
+    { id: 37, name: 'ROUND 30', type: 'normal', tier: 8, enemies: { Spider: 1, Snowman: 2 },portals:[(0,3),(7,3)],
       layout: [
-        "..H.S...",
-        "..H..B..",
+        "....S...",
+        "..H.....",
         ".SSS....",
         "........",
         ".B....S.",
-        ".HHH.S..",
+        ".H.H.S..",
         ".....B..",
       ] },
     { id: 38, name: 'BOSS 幽灵王', type: 'boss' },
@@ -458,31 +464,19 @@ function parseLevelLayout(cfg) {
 }
 
 // ============================================
-// 关卡进度持久化（localStorage）
+// 关卡进度持久化（经 UserAuth 持久化通道）
 // ============================================
 const SAVE_KEY = 'gameSecond_progress_v1';
 
 function loadProgress() {
-    try {
-        const v = localStorage.getItem(SAVE_KEY);
-        if (v === null) return 0;
-        const n = parseInt(v, 10);
-        return (isNaN(n) || n < 0) ? 0 : n;
-    } catch (e) {
-        return 0;
-    }
+    const n = parseInt(UserAuth.loadKV(SAVE_KEY, '0'), 10);   // 经 UserAuth 持久化通道（账号登录后自动切云端）
+    return (isNaN(n) || n < 0) ? 0 : n;
 }
 
 function saveProgress(unlockedIndex) {
-    try {
-        localStorage.setItem(SAVE_KEY, String(unlockedIndex));
-    } catch (e) {
-        console.warn('[Level] 进度保存失败', e);
-    }
+    UserAuth.saveKV(SAVE_KEY, String(unlockedIndex));
 }
 
 function resetProgress() {
-    try {
-        localStorage.removeItem(SAVE_KEY);
-    } catch (e) {}
+    UserAuth.removeKV(SAVE_KEY);
 }

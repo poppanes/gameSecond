@@ -61,13 +61,13 @@ const TEST_ITEM_TYPES = ['banana', 'orange', 'dragonfruit', 'watermelon', 'icecr
 
 // 奖励关卡水果类型（与道具系统水果统一，素材均在 fn-image/item/，已剔除 cherry/apple/peach）
 // weight = 随机生成权重；雪糕为固定 1 个（weight:0 不参与随机抽取）
-// 分值沿用原梯度：100 / 200 / 400 / 800 / 5000
+// 分值沿用原梯度：2 / 4 / 6 / 8 / 10
 const BONUS_FRUIT_TYPES = {
-    banana:     { name: '香蕉',   score: 100,  weight: 40, src: '../fn-image/item/banana.png' },
-    orange:     { name: '橙子',   score: 200,  weight: 20, src: '../fn-image/item/orange.png' },
-    dragonfruit:{ name: '火龙果', score: 400,  weight: 20, src: '../fn-image/item/dragonfruit.png' },
-    watermelon: { name: '西瓜',   score: 800,  weight: 20, src: '../fn-image/item/watermelon.png' },
-    icecream:   { name: '雪糕',   score: 5000, weight: 0,  src: '../fn-image/item/icecream.png' },
+    banana:     { name: '香蕉',   score: 10,  weight: 40, src: '../fn-image/item/banana.png' },
+    orange:     { name: '橙子',   score: 15,  weight: 20, src: '../fn-image/item/orange.png' },
+    dragonfruit:{ name: '火龙果', score: 25,  weight: 20, src: '../fn-image/item/dragonfruit.png' },
+    watermelon: { name: '西瓜',   score: 80,  weight: 20, src: '../fn-image/item/watermelon.png' },
+    icecream:   { name: '雪糕',   score: 150, weight: 0,  src: '../fn-image/item/icecream.png' },
 };
 
 // ============================================
@@ -88,12 +88,12 @@ class Game {
         this.timeLeft = GAME_DURATION;
         this.gameOver = false;
         this.gameWin = false;
-        this.score = 0;
+        this.score = this._loadScore();   // 累计总分（持久钱包）：页面刷新/重开游戏不清零，二期商城直接从此扣减
         // 暂停系统（P 键切换；面板：继续游戏/返回主界面/设置-音效开关）
         this.paused = false;
         this._pauseCursor = 0;
         this._pausePage = 'menu';   // 'menu'=主面板 | 'settings'=设置页
-        this._hiScore = parseInt((typeof localStorage !== 'undefined' && localStorage.getItem('fn_hi')) || '0', 10) || 0;   // 街机 HI-SCORE（持久化）
+        this._hiScore = parseInt(UserAuth.loadKV('fn_hi', '0'), 10) || 0;   // 街机 HI-SCORE（经 UserAuth 持久化通道，账号登录后自动切云端）
         
         // 关卡进度状态
         this.mode = 'menu';               // 'menu' | 'playing'
@@ -166,7 +166,7 @@ class Game {
         this.gameOver = false;
         this.gameWin = false;
         this.timeLeft = GAME_DURATION;
-        this._roundScoreBase = this.score;    // 本关得分基准（广告双倍用）
+        this._roundScoreBase = this.score;    // 本关得分基线（广告双倍 + 重试/返回主界面回滚用）
         this._adDoubleUsed = false;           // 本关双倍奖励是否已领
         if (typeof AdManager !== 'undefined') AdManager.hideBanner();   // 进游戏收起菜单横幅
         this._levelClearTimer = 0;
@@ -213,12 +213,13 @@ class Game {
         }
         gameInput.enabled = true;
         
-        // 按关卡配置生成指定怪物
+        // 按关卡配置生成指定怪物（进局小怪在出生点预警闪烁 3 秒后生效，见 _spawnEnemiesForLevel）
         this._spawnEnemiesForLevel(config);
-        console.log(`[Level] 进入 ${config.name} (tier${config.tier}, ${this.timeLeft / 1000}s)`);
+        console.log(`[Level] 进入 ${config.name} (tier${config.tier}, ${this.timeLeft / 1000}s，小怪出生点闪烁 ${ENEMY_WARNING_TIME / 1000}s 后生效)`);
     }
     
     // 按关卡配置生成指定类型/数量的怪物，并设置复活上限
+    // 进局小怪带 ENEMY_WARNING_TIME 预警：出生点频闪 3 秒（不可被晕/冻/撞/拾），倒计时归零原地生效——复用复活预警机制，无突现
     _spawnEnemiesForLevel(config) {
         const list = config.enemies || {};
         const spawners = {
@@ -228,13 +229,15 @@ class Game {
             Octopus: () => spawnOctopus(),
             Owl: () => spawnOwl(),
         };
+        const from = enemies.length;   // 本局新增怪起点（生成后统一给预警闪烁）
         let total = 0;
         for (const [type, count] of Object.entries(list)) {
             if (!spawners[type]) { console.warn(`[Level] 未知怪物类型: ${type}`); continue; }
             for (let i = 0; i < count; i++) { spawners[type](); total++; }
         }
+        for (let i = from; i < enemies.length; i++) enemies[i].warning = ENEMY_WARNING_TIME;
         MAX_ENEMIES = Math.max(1, total);  // 复活上限 = 本关初始怪物数
-        console.log(`[Level] 生成怪物 ${total} 只: ${JSON.stringify(list)}`);
+        console.log(`[Level] 生成怪物 ${total} 只: ${JSON.stringify(list)}（出生点闪烁 ${ENEMY_WARNING_TIME / 1000}s）`);
     }
     
     // ============================================
@@ -590,7 +593,9 @@ class Game {
             this.paused = false;
             console.log('[Game] 继续游戏');
         } else if (this._pauseCursor === 1) {
-            // 返回主界面：分数/血量不计入、不解锁下一关
+            // 返回主界面：分数/血量不计入、不解锁下一关（防刷：分数回滚到本关开局值，兑现"不计入"语义）
+            this.score = this._roundScoreBase;
+            this._saveScore();
             this.paused = false;
             this.bossMode = false;
             this.bonusMode = false;
@@ -786,7 +791,7 @@ class Game {
         }
     }
     
-    // 解锁下一关（持久化到 localStorage）
+    // 解锁下一关（经 UserAuth 通道持久化）
     _unlockNext() {
         const next = Math.min(this.levelIndex + 1, LEVELS.length - 1);
         if (next > this.unlockedIndex) {
@@ -1465,13 +1470,25 @@ class Game {
         ctx.restore();
     }
     
-    // 增加分数
+    // 增加分数（唯一加分入口）：普通关水果 / 彩蛋翻牌 / 广告双倍均走此函数
+    // 测试沙盒不计入持久钱包（I 键可无限生成道具，防刷分）；广告双倍 / 彩蛋正常计入
     addScore(amount) {
+        if (this.testMode) return;
         this.score += amount;
+        this._saveScore();
         if (this.score > this._hiScore) {
             this._hiScore = this.score;
-            try { localStorage.setItem('fn_hi', String(this._hiScore)); } catch (err) { /* 隐私模式等忽略 */ }
+            UserAuth.saveKV('fn_hi', String(this._hiScore));
         }
+    }
+
+    // 累计总分持久化（钱包）：页面刷新/重开游戏不清零；重试/弃局回滚与二期商城扣减均经 _saveScore 落盘
+    // 经 UserAuth 持久化通道读写（账号登录后自动切云端，游戏侧零改动）
+    _loadScore() {
+        return parseInt(UserAuth.loadKV('fn_score', '0'), 10) || 0;
+    }
+    _saveScore() {
+        UserAuth.saveKV('fn_score', String(this.score));
     }
     
     // 右上角分数显示
@@ -1716,7 +1733,7 @@ class Game {
         if (fruit) {
             fruit.flipped = true;
             const info = BONUS_FRUIT_TYPES[fruit.type];
-            this.score += info.score;
+            this.addScore(info.score);   // 统一走唯一加分入口（补 HI-SCORE 更新与钱包落盘）
             this.bonusCollected[fruit.type] = (this.bonusCollected[fruit.type] || 0) + 1;
             // 背景保持白色 + 水果图标常驻，不翻成灰色
             const t = map.tiles[row][col];
@@ -1909,8 +1926,10 @@ class Game {
             return;
         }
         
-        // 游戏结束 → 无限重试本关
-        console.log(`[Game] 重试本关 | 原因: ${reason} | levelIndex=${this.levelIndex}`);
+        // 游戏结束 → 无限重试本关（防刷：分数回滚到本关开局值，本关得分作废——本关没通，本关的分不算）
+        this.score = this._roundScoreBase;
+        this._saveScore();
+        console.log(`[Game] 重试本关 | 原因: ${reason} | levelIndex=${this.levelIndex} | 分数回滚至 ${this.score}`);
         this.loadLevel(this.levelIndex);
     }
     
@@ -1934,7 +1953,7 @@ class Game {
         ctx.font = 'bold 15px Arial';
         ctx.fillStyle = '#8ea6ff';
         ctx.fillText('· 关 卡 选 择 ·', CANVAS_WIDTH / 2, 94);
-        // HI-SCORE（街机最高分，localStorage 持久化）
+        // HI-SCORE（街机最高分，经 UserAuth 通道持久化）
         ctx.font = `10px ${ARCADE_FONT}`;
         ctx.fillStyle = '#ffd700';
         ctx.fillText('HI-SCORE ' + this._hiScore, CANVAS_WIDTH / 2, 116);
