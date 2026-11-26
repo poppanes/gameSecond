@@ -620,35 +620,36 @@ class Game {
     _renderPauseOverlay() {
         const ctx = this.ctx;
         ctx.save();
-        ctx.fillStyle = 'rgba(0,0,0,0.72)';
+        ctx.fillStyle = `rgba(0,0,0,${UI_THEME.overlay.heavy})`;
         ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
         const isSettings = this._pausePage === 'settings';
-        const items = isSettings ? ['音效：' + ((typeof AUDIO_CONFIG !== 'undefined' && AUDIO_CONFIG.enabled) ? '开' : '关')] : ['继续游戏', '返回主界面', '设置'];
+        const soundText = (typeof AUDIO_CONFIG !== 'undefined' && AUDIO_CONFIG.enabled) ? T('sound.on') : T('sound.off');
+        const items = isSettings ? [T('pause.sound', soundText)] : [T('pause.continue'), T('pause.exit'), T('pause.settings')];
         const boxW = 420, boxH = 118 + items.length * 64;
         const bx = (CANVAS_WIDTH - boxW) / 2, by = (CANVAS_HEIGHT - boxH) / 2;
         // 方框
-        ctx.fillStyle = '#101426';
-        ctx.strokeStyle = '#5ce1ff';
+        ctx.fillStyle = UI_THEME.color.panelBg;
+        ctx.strokeStyle = UI_THEME.color.panelLine;
         ctx.lineWidth = 4;
         ctx.fillRect(bx, by, boxW, boxH);
         ctx.strokeRect(bx, by, boxW, boxH);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = 'bold 30px Arial';
-        ctx.fillStyle = '#ffd700';
-        ctx.fillText(isSettings ? '设 置' : '暂 停', CANVAS_WIDTH / 2, by + 44);
+        drawOutlinedText(ctx, isSettings ? T('pause.settingsTitle') : T('pause.title'), CANVAS_WIDTH / 2, by + 44, {
+            size: UI_THEME.size.panel, bold: true, font: uiFont('cn', UI_THEME.size.panel, true),
+            color: UI_THEME.color.gold, stroke: false, baseline: 'middle',
+        });
         for (let i = 0; i < items.length; i++) {
             const sel = i === this._pauseCursor;
             const iy = by + 108 + i * 64;
-            ctx.font = (sel ? 'bold ' : '') + '26px Arial';
-            ctx.fillStyle = sel ? '#ffd700' : '#cfd8ea';
-            if (sel) { ctx.fillStyle = '#ffd700'; ctx.fillText('▶ ' + items[i] + ' ◀', CANVAS_WIDTH / 2, iy); }
-            else ctx.fillText(items[i], CANVAS_WIDTH / 2, iy);
+            const text = sel ? '▶ ' + items[i] + ' ◀' : items[i];
+            drawOutlinedText(ctx, text, CANVAS_WIDTH / 2, iy, {
+                size: UI_THEME.size.panel, bold: sel, font: uiFont('cn', UI_THEME.size.panel, sel),
+                baseline: 'middle', color: sel ? UI_THEME.color.gold : UI_THEME.color.option, stroke: false,
+            });
         }
-        ctx.font = '16px Arial';
-        ctx.fillStyle = '#8fa3c8';
-        const tip = isSettings ? '[Enter] 切换音效   [Esc] 返回' : '[↑↓] 选择   [Enter] 确认   [P] 继续';
-        ctx.fillText(tip, CANVAS_WIDTH / 2, by + boxH - 16);
+        drawOutlinedText(ctx, isSettings ? T('pause.settingsHint') : T('pause.hint'), CANVAS_WIDTH / 2, by + boxH - 16, {
+            size: UI_THEME.size.body, font: uiFont('cn', UI_THEME.size.body),
+            color: UI_THEME.color.dim, stroke: false, baseline: 'middle',
+        });
         ctx.restore();
     }
 
@@ -1055,7 +1056,7 @@ class Game {
         ctx.save();
 
         // 半透明遮罩
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fillStyle = `rgba(0, 0, 0, ${UI_THEME.overlay.light})`;
         ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
         // 通关标题：砸落动画 + 霓虹光晕高亮 + 呼吸脉动（醒目大字）
@@ -1063,57 +1064,48 @@ class Game {
         const settle = 1 + (1 - ease) * 1.6;
         const pulse = ease >= 1 ? 1 + Math.sin(performance.now() / 220) * 0.035 : settle;   // 落定后呼吸脉动
         const glow = 16 + Math.sin(performance.now() / 220) * 8;                            // 光晕随呼吸强弱
+        const fade = ease > 0.6 ? (ease - 0.6) / 0.4 : 0;                                  // 提示渐显
+        const blink = 0.5 + 0.5 * Math.sin(Date.now() / 400);                              // CTA 闪烁
         ctx.save();
         ctx.translate(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 40);
         ctx.scale(pulse, pulse);
         ctx.globalAlpha = ease;
-        ctx.font = `36px ${ARCADE_FONT}`;
+        ctx.font = uiFont('pixel', UI_THEME.size.title);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         // 光晕层（金色霓虹，双层叠加更醒目）
-        ctx.shadowColor = '#ffd700';
+        ctx.shadowColor = UI_THEME.color.gold;
         ctx.shadowBlur = glow;
         ctx.fillStyle = 'rgba(255, 215, 0, 0.85)';
-        ctx.fillText('STAGE CLEAR!', 0, 0);
+        ctx.fillText(T('clear.title'), 0, 0);
         ctx.shadowBlur = glow + 14;
-        ctx.fillText('STAGE CLEAR!', 0, 0);
+        ctx.fillText(T('clear.title'), 0, 0);
         // 实体字层（黑描边 + 金色实心）
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = '#000';
+        ctx.strokeStyle = UI_THEME.color.black;
         ctx.lineWidth = 6;
-        ctx.strokeText('STAGE CLEAR!', 0, 0);
-        ctx.fillStyle = '#ffd700';
-        ctx.fillText('STAGE CLEAR!', 0, 0);
+        ctx.strokeText(T('clear.title'), 0, 0);
+        ctx.fillStyle = UI_THEME.color.gold;
+        ctx.fillText(T('clear.title'), 0, 0);
         ctx.restore();
 
         // 提示（标题落定后渐显）
-        ctx.font = `14px ${ARCADE_FONT}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.globalAlpha = ease > 0.6 ? (ease - 0.6) / 0.4 : 0;
-        ctx.fillStyle = '#fff';
-        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-        ctx.lineWidth = 3;
-        ctx.strokeText('All Tiles Flipped!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 25);
-        ctx.fillText('All Tiles Flipped!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 25);
-        ctx.globalAlpha = 1;
+        drawOutlinedText(ctx, T('clear.sub'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 25, {
+            size: UI_THEME.size.hint, font: uiFont('pixel', UI_THEME.size.hint), baseline: 'middle',
+            color: UI_THEME.color.white, strokeColor: 'rgba(0,0,0,0.5)', strokeWidth: 3, alpha: fade,
+        });
 
         // 下一关提示（闪烁效果）
-        const alpha = 0.5 + 0.5 * Math.sin(Date.now() / 400);
-        ctx.font = '22px Arial';
-        ctx.fillStyle = `rgba(255, 255, 100, ${alpha})`;
-        ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-        ctx.lineWidth = 2;
-        ctx.strokeText('进入下一关...', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 70);
-        ctx.fillText('进入下一关...', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 70);
+        drawOutlinedText(ctx, T('clear.next'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 70, {
+            size: UI_THEME.size.sub, font: uiFont('cn', UI_THEME.size.sub), baseline: 'middle',
+            color: `rgba(255, 255, 100, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
+        });
 
         // 看广告双倍奖励提示（激励视频，金色闪烁）
-        ctx.font = '18px Arial';
-        ctx.fillStyle = `rgba(255, 215, 0, ${alpha})`;
-        ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-        ctx.lineWidth = 2;
-        ctx.strokeText('D: 看广告双倍奖励', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 105);
-        ctx.fillText('D: 看广告双倍奖励', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 105);
+        drawOutlinedText(ctx, T('clear.adDouble'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 105, {
+            size: 18, font: uiFont('cn', 18), baseline: 'middle',
+            color: `rgba(255, 215, 0, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
+        });
 
         ctx.restore();
     }
@@ -1124,7 +1116,7 @@ class Game {
 
         // 半透明遮罩
         ctx.save();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+        ctx.fillStyle = `rgba(0, 0, 0, ${UI_THEME.overlay.mid})`;
         ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
         // Game Over 标题：砸落动画（震感更强：落下 + 微弹）
@@ -1132,48 +1124,39 @@ class Game {
         const dropY = (1 - ease) * -140;
         const scale = 1 + (1 - ease) * 1.8;
         const shakeX = ease >= 1 ? Math.sin(performance.now() / 40) * 2 : 0;   // 落定后微颤
+        const fade = ease > 0.6 ? (ease - 0.6) / 0.4 : 0;                     // 提示渐显
+        const blink = 0.5 + 0.5 * Math.sin(Date.now() / 400);                 // CTA 闪烁
         ctx.save();
         ctx.translate(CANVAS_WIDTH / 2 + shakeX, CANVAS_HEIGHT / 2 - 40);
         ctx.scale(scale, scale);
         ctx.globalAlpha = ease;
-        ctx.font = `36px ${ARCADE_FONT}`;
+        ctx.font = uiFont('pixel', UI_THEME.size.title);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#e94560';
-        ctx.strokeStyle = '#000';
+        ctx.fillStyle = UI_THEME.color.danger;
+        ctx.strokeStyle = UI_THEME.color.black;
         ctx.lineWidth = 6;
-        ctx.strokeText('GAME OVER', 0, 0);
-        ctx.fillText('GAME OVER', 0, 0);
+        ctx.strokeText(T('over.title'), 0, 0);
+        ctx.fillText(T('over.title'), 0, 0);
         ctx.restore();
 
-        // Time's Up 提示（标题落定后渐显）
-        ctx.font = `14px ${ARCADE_FONT}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.globalAlpha = ease > 0.6 ? (ease - 0.6) / 0.4 : 0;
-        ctx.fillStyle = '#fff';
-        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-        ctx.lineWidth = 3;
-        ctx.strokeText('Time\'s Up!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 25);
-        ctx.fillText('Time\'s Up!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 25);
-        ctx.globalAlpha = 1;
+        // 失败原因提示（标题落定后渐显；死因区分文案 = 第 2 步接入）
+        drawOutlinedText(ctx, T('over.cause.timeout'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 25, {
+            size: UI_THEME.size.hint, font: uiFont('pixel', UI_THEME.size.hint), baseline: 'middle',
+            color: UI_THEME.color.white, strokeColor: 'rgba(0,0,0,0.5)', strokeWidth: 3, alpha: fade,
+        });
 
         // 重试提示（闪烁效果）
-        const alpha = 0.5 + 0.5 * Math.sin(Date.now() / 400);
-        ctx.font = '22px Arial';
-        ctx.fillStyle = `rgba(255, 255, 100, ${alpha})`;
-        ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-        ctx.lineWidth = 2;
-        ctx.strokeText('空格键重试本关', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 70);
-        ctx.fillText('空格键重试本关', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 70);
+        drawOutlinedText(ctx, T('over.retry'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 70, {
+            size: UI_THEME.size.sub, font: uiFont('cn', UI_THEME.size.sub), baseline: 'middle',
+            color: `rgba(255, 255, 100, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
+        });
 
         // 看广告复活提示（激励视频，金色闪烁）
-        ctx.font = '18px Arial';
-        ctx.fillStyle = `rgba(255, 215, 0, ${alpha})`;
-        ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-        ctx.lineWidth = 2;
-        ctx.strokeText('R: 看广告复活', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 105);
-        ctx.fillText('R: 看广告复活', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 105);
+        drawOutlinedText(ctx, T('over.adRevive'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 105, {
+            size: 18, font: uiFont('cn', 18), baseline: 'middle',
+            color: `rgba(255, 215, 0, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
+        });
 
         ctx.restore();
     }
@@ -1217,48 +1200,39 @@ class Game {
         ctx.lineTo(CANVAS_WIDTH, OFFSET_Y - 8);
         ctx.stroke();
 
-        ctx.textBaseline = 'middle';
         const y = (OFFSET_Y - 8) / 2;
 
         // 左：生命 ♥（≤1 时红色告警）+ 回合数（hearts 右侧固定偏移，防遮挡）
         if (player) {
             const hearts = '♥'.repeat(Math.max(0, player.lives));
-            ctx.font = '20px Arial';
-            ctx.textAlign = 'left';
-            ctx.fillStyle = player.lives <= 1 ? '#ff4444' : '#ff6b9d';
-            ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-            ctx.lineWidth = 4;
-            ctx.strokeText(hearts, OFFSET_X, y);
-            ctx.fillText(hearts, OFFSET_X, y);
+            drawOutlinedText(ctx, hearts, OFFSET_X, y, {
+                size: 20, font: uiFont('cn', 20), align: 'left', baseline: 'middle',
+                color: player.lives <= 1 ? UI_THEME.color.alert : UI_THEME.color.love,
+                strokeColor: 'rgba(0,0,0,0.7)', strokeWidth: 4,
+            });
             // 回合数（居 hearts 与 TIME 之间；固定 x 防止心数变化导致跳动）——用关卡配置名（彩蛋关不占号）
-            const roundText = this.roundLabel || ('ROUND ' + (this.levelIndex + 1));
-            ctx.font = '16px Arial';
-            ctx.fillStyle = '#7fd7ff';
-            ctx.lineWidth = 4;
-            ctx.strokeText(roundText, OFFSET_X + 100, y);
-            ctx.fillText(roundText, OFFSET_X + 100, y);
+            const roundText = this.roundLabel || T('hud.round', this.levelIndex + 1);
+            drawOutlinedText(ctx, roundText, OFFSET_X + 100, y, {
+                size: 16, font: uiFont('cn', 16), align: 'left', baseline: 'middle',
+                color: UI_THEME.color.blue, strokeColor: 'rgba(0,0,0,0.7)', strokeWidth: 4,
+            });
         }
 
         // 中：TIME（testMode 时中部留给测试标签）
         if (!testMode) {
             const seconds = Math.ceil(this.timeLeft / 1000);
-            ctx.font = `18px ${ARCADE_FONT}`;
-            ctx.textAlign = 'center';
-            ctx.fillStyle = seconds <= 10 ? '#ff4444' : '#ffffff';
-            ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-            ctx.lineWidth = 5;
-            ctx.strokeText('TIME ' + seconds, CANVAS_WIDTH / 2, y);
-            ctx.fillText('TIME ' + seconds, CANVAS_WIDTH / 2, y);
+            drawOutlinedText(ctx, T('hud.time', seconds), CANVAS_WIDTH / 2, y, {
+                size: 18, font: uiFont('pixel', 18), baseline: 'middle',
+                color: seconds <= 10 ? UI_THEME.color.alert : UI_THEME.color.white,
+                strokeColor: 'rgba(0,0,0,0.7)', strokeWidth: 5,
+            });
         }
 
         // 右：SCORE（金色，右对齐到地图右缘）
-        ctx.font = `16px ${ARCADE_FONT}`;
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#ffd700';
-        ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-        ctx.lineWidth = 5;
-        ctx.strokeText('' + this.score, OFFSET_X + GRID_WIDTH, y);
-        ctx.fillText('' + this.score, OFFSET_X + GRID_WIDTH, y);
+        drawOutlinedText(ctx, '' + this.score, OFFSET_X + GRID_WIDTH, y, {
+            size: 16, font: uiFont('pixel', 16), align: 'right', baseline: 'middle',
+            color: UI_THEME.color.gold, strokeColor: 'rgba(0,0,0,0.7)', strokeWidth: 5,
+        });
 
         ctx.restore();
     }
@@ -1938,26 +1912,22 @@ class Game {
     // ============================================
     _renderMenu() {
         const ctx = this.ctx;
-        ctx.fillStyle = '#0b0b1e';
+        ctx.fillStyle = UI_THEME.color.menuBg;
         ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-        
-        // 标题（街机 STAGE SELECT）
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = `26px ${ARCADE_FONT}`;
-        ctx.fillStyle = '#ffd700';
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 6;
-        ctx.strokeText('STAGE SELECT', CANVAS_WIDTH / 2, 56);
-        ctx.fillText('STAGE SELECT', CANVAS_WIDTH / 2, 56);
-        ctx.font = 'bold 15px Arial';
-        ctx.fillStyle = '#8ea6ff';
-        ctx.fillText('· 关 卡 选 择 ·', CANVAS_WIDTH / 2, 94);
+
+        // 标题（街机 STAGE SELECT：像素字 + 粗描边；基线显式 top——消除对 drawFps 基线继承的隐形依赖）
+        drawOutlinedText(ctx, T('menu.title'), CANVAS_WIDTH / 2, 56, {
+            size: UI_THEME.size.panel, font: uiFont('pixel', UI_THEME.size.panel),
+            color: UI_THEME.color.gold, strokeColor: UI_THEME.color.black, strokeWidth: 6, baseline: 'top',
+        });
+        drawOutlinedText(ctx, T('menu.subtitle'), CANVAS_WIDTH / 2, 94, {
+            size: 15, font: uiFont('cn', 15, true), color: '#8ea6ff', stroke: false, baseline: 'top',
+        });
         // HI-SCORE（街机最高分，经 UserAuth 通道持久化）
-        ctx.font = `10px ${ARCADE_FONT}`;
-        ctx.fillStyle = '#ffd700';
-        ctx.fillText('HI-SCORE ' + this._hiScore, CANVAS_WIDTH / 2, 116);
-        
+        drawOutlinedText(ctx, T('menu.hiscore') + ' ' + this._hiScore, CANVAS_WIDTH / 2, 116, {
+            size: 10, font: uiFont('pixel', 10), color: UI_THEME.color.gold, stroke: false, baseline: 'top',
+        });
+
         // 卡片网格：4 列 × 4 行/页（分页；总卡 = LEVELS + 测试地图，光标跨页自动翻页）
         const cols = 4;
         const cardW = 210;
@@ -1966,7 +1936,7 @@ class Game {
         const gapY = 18;
         const startX = (CANVAS_WIDTH - (cols * cardW + (cols - 1) * gapX)) / 2;
         const startY = 130;
-        
+
         // 分页渲染：4 列 × 4 行/页（关卡 + 测试地图统一遍历，隐藏卡片跳过）
         const total = LEVELS.length + 1;
         const pages = Math.ceil(total / MENU_PER_PAGE);
@@ -1987,8 +1957,8 @@ class Game {
             // 卡片背景（电玩配色：暗紫底 + 霓虹选中；测试地图紫色调）
             ctx.fillStyle = isTest ? (selected ? '#2c1f4d' : '#1c1530')
                 : (unlocked ? (selected ? '#1e2c55' : '#141b36') : '#10101f');
-            ctx.strokeStyle = isTest ? (selected ? '#ffd700' : '#4a3a6e')
-                : (selected ? '#ffd700' : (unlocked ? '#2c3a68' : '#262640'));
+            ctx.strokeStyle = isTest ? (selected ? UI_THEME.color.gold : '#4a3a6e')
+                : (selected ? UI_THEME.color.gold : (unlocked ? '#2c3a68' : '#262640'));
             ctx.lineWidth = selected ? 4 : 2;
             ctx.fillRect(x, y, cardW, cardH);
             ctx.strokeRect(x, y, cardW, cardH);
@@ -1996,7 +1966,7 @@ class Game {
             // 选中效果：跑马灯虚线外框 + ▶ 光标闪烁
             if (selected) {
                 ctx.save();
-                ctx.strokeStyle = '#00e5ff';
+                ctx.strokeStyle = UI_THEME.color.neonCyan;
                 ctx.lineWidth = 2;
                 ctx.setLineDash([12, 8]);
                 ctx.lineDashOffset = -performance.now() / 30;   // 流动
@@ -2004,57 +1974,58 @@ class Game {
                 ctx.setLineDash([]);
                 ctx.restore();
                 if (Math.sin(performance.now() / 180) > -0.3) {
-                    ctx.font = '16px Arial';
-                    ctx.fillStyle = '#ffd700';
-                    ctx.fillText('▶', x - 24, y + cardH / 2);
+                    drawOutlinedText(ctx, '▶', x - 24, y + cardH / 2, {
+                        size: 16, font: uiFont('cn', 16), color: UI_THEME.color.gold,
+                        stroke: false, baseline: 'top',
+                    });
                 }
             }
 
             if (isTest) {
                 // 测试地图卡片：标题 + 沙盒说明（两行以卡片中心对称）
-                ctx.font = 'bold 26px Arial';
-                ctx.fillStyle = '#fff';
-                ctx.textAlign = 'center';
-                ctx.fillText('测试地图', x + cardW / 2, y + cardH / 2 - 14);
-
-                ctx.font = '15px Arial';
-                ctx.fillStyle = '#c9a6ff';
-                ctx.fillText('沙盒：自由生成', x + cardW / 2, y + cardH / 2 + 14);
+                drawOutlinedText(ctx, T('menu.testCard'), x + cardW / 2, y + cardH / 2 - 14, {
+                    size: UI_THEME.size.panel, bold: true, font: uiFont('cn', UI_THEME.size.panel, true),
+                    color: UI_THEME.color.white, stroke: false, baseline: 'top',
+                });
+                drawOutlinedText(ctx, T('menu.testSub'), x + cardW / 2, y + cardH / 2 + 14, {
+                    size: 15, font: uiFont('cn', 15), color: UI_THEME.color.purple,
+                    stroke: false, baseline: 'top',
+                });
             } else {
                 const lvl = LEVELS[i];
                 // 关卡名（像素字水平垂直居中；BONUS 关金色；未解锁上移给锁图标让位）
-                ctx.font = `14px ${ARCADE_FONT}`;
-                ctx.fillStyle = !unlocked ? '#555' : (lvl.type === 'boss' ? '#ff6b6b' : (lvl.type === 'bonus' ? '#ffd700' : '#fff'));
-                ctx.textAlign = 'center';
-                ctx.fillText(lvl.name, x + cardW / 2, unlocked ? y + cardH / 2 : y + cardH / 2 - 22);
+                drawOutlinedText(ctx, lvl.name, x + cardW / 2, unlocked ? y + cardH / 2 : y + cardH / 2 - 22, {
+                    size: UI_THEME.size.hint, font: uiFontAuto(lvl.name, UI_THEME.size.hint),
+                    color: !unlocked ? '#555' : (lvl.type === 'boss' ? '#ff6b6b' : (lvl.type === 'bonus' ? UI_THEME.color.gold : UI_THEME.color.white)),
+                    stroke: false, baseline: 'top',
+                });
 
                 // 锁定标识：挂锁图标 + LOCKED（三行内容以卡片中心对称）
                 if (!unlocked) {
                     this._drawLockIcon(ctx, x + cardW / 2, y + cardH / 2 + 2, 13);
-                    ctx.font = `9px ${ARCADE_FONT}`;
-                    ctx.fillStyle = '#666';
-                    ctx.fillText('LOCKED', x + cardW / 2, y + cardH / 2 + 26);
+                    drawOutlinedText(ctx, T('menu.locked'), x + cardW / 2, y + cardH / 2 + 26, {
+                        size: 9, font: uiFont('pixel', 9), color: '#666', stroke: false, baseline: 'top',
+                    });
                 }
             }
         }
-        
+
         // INSERT COIN（街机待机闪烁）+ 页码（多页时显示）
         if (Math.sin(performance.now() / 300) > -0.2) {
-            ctx.font = `12px ${ARCADE_FONT}`;
-            ctx.fillStyle = '#ffd700';
-            ctx.fillText('INSERT COIN', CANVAS_WIDTH / 2 - 60, CANVAS_HEIGHT - 74);
+            drawOutlinedText(ctx, T('menu.insertCoin'), CANVAS_WIDTH / 2 - 60, CANVAS_HEIGHT - 74, {
+                size: 12, font: uiFont('pixel', 12), color: UI_THEME.color.gold, stroke: false, baseline: 'top',
+            });
         }
         if (pages > 1) {
-            ctx.font = `10px ${ARCADE_FONT}`;
-            ctx.fillStyle = '#8ea6ff';
-            ctx.fillText(`PAGE ${this._menuPage + 1}/${pages}`, CANVAS_WIDTH / 2 + 80, CANVAS_HEIGHT - 74);
+            drawOutlinedText(ctx, T('menu.page', (this._menuPage + 1) + '/' + pages), CANVAS_WIDTH / 2 + 80, CANVAS_HEIGHT - 74, {
+                size: 10, font: uiFont('pixel', 10), color: '#8ea6ff', stroke: false, baseline: 'top',
+            });
         }
 
         // 底部提示
-        ctx.font = '15px Arial';
-        ctx.fillStyle = '#9fb3d9';
-        ctx.textAlign = 'center';
-        ctx.fillText('方向键选择 · Enter/空格进入 · 总分：' + this.score, CANVAS_WIDTH / 2, CANVAS_HEIGHT - 40);
+        drawOutlinedText(ctx, T('menu.navHint', this.score), CANVAS_WIDTH / 2, CANVAS_HEIGHT - 40, {
+            size: 15, font: uiFont('cn', 15), color: UI_THEME.color.dim, stroke: false, baseline: 'top',
+        });
     }
     
     // 菜单卡片可见性（特殊关卡/测试地图受上线开关控制）
