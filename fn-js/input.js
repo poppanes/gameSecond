@@ -116,10 +116,12 @@ class GameInput extends InputHandler {
                 return;
             }
         }
-        // 结算画面按键（输入已锁）：空格重开 / R 看广告复活 / D 看广告双倍
+        // 结算画面按键（输入已锁）：空格/Enter 进入下一关 / R 看广告复活 / D 看广告双倍
         if (!this.enabled) {
             if (code === 'Space') {
                 game.restart('Space键');
+            } else if (code === 'Enter') {
+                game.confirmSettle();   // 通关画面/彩蛋结算：确认进入下一关（与空格/点击同效）
             } else if (code === 'KeyR') {
                 game.requestAdRevive();
             } else if (code === 'KeyD') {

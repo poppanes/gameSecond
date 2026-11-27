@@ -53,7 +53,7 @@ const UI_STRINGS = {
         'clear.detail.first':    'First clear: +%s',
         'clear.detail.rating':   'Rating %s: +%s',
         'clear.detail.ratingKeep': 'Rating %s',
-        'clear.next':      'Next level...',
+        'clear.next':      'Space / Click to continue',
         'clear.adDouble':  'D: Watch ad for 2x score',
         'over.title':      'GAME OVER',
         'over.cause.timeout':   "Time's Up!",
@@ -68,7 +68,7 @@ const UI_STRINGS = {
         'boss.score':      'TOTAL SCORE: %s',
         'bonus.flashTitle': 'BONUS ROUND!',
         'bonus.flashSub':  'Match the hidden fruits!',
-        'bonus.next':      'Next round in %ss...',
+        'bonus.next':      'Space / Click for next stage',
     },
     zh: {
         'menu.title':      'STAGE SELECT',            // 街机招牌词保留像素英文（风格载体）
@@ -98,7 +98,7 @@ const UI_STRINGS = {
         'clear.detail.first':    '首次通关：+%s',
         'clear.detail.rating':   '评级 %s：+%s',
         'clear.detail.ratingKeep': '评级 %s',
-        'clear.next':      '进入下一关...',
+        'clear.next':      '按 空格 / 点击画面 进入下一关',
         'clear.adDouble':  'D: 看广告双倍奖励',
         'over.title':      'GAME OVER',
         'over.cause.timeout':   "Time's Up!",
@@ -113,7 +113,7 @@ const UI_STRINGS = {
         'boss.score':      '累计总分：%s',
         'bonus.flashTitle': 'BONUS ROUND!',
         'bonus.flashSub':  '找出隐藏的水果！',
-        'bonus.next':      '下一关 %ss 后...',
+        'bonus.next':      '按 空格 / 点击画面 进入下一关',
     },
 };
 

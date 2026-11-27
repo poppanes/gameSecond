@@ -90,6 +90,12 @@ class Game {
         // CRT 电玩渲染层：ctx 重定向到 1/3 低分辨率缓冲（?crt=0 关闭；逻辑零改动）
         ctx = (window.CRT ? CRT.wrap(this.canvas) : this.canvas.getContext('2d'));
         this.ctx = ctx;
+
+        // 通关画面/彩蛋结算：点击画布 → 进入下一关（主权交给玩家；空格/Enter 同效，confirmSettle 统一路由）
+        this.canvas.addEventListener('mousedown', () => {
+            if (this.mode !== 'playing' || this.paused) return;
+            this.confirmSettle();
+        });
         
         // 剩余时间（ms）
         this.timeLeft = GAME_DURATION;
@@ -108,7 +114,6 @@ class Game {
         this.roundLabel = 'ROUND 1';      // HUD 回合标签（loadLevel 时取关卡配置 name；彩蛋关不占号）
         this.unlockedIndex = UNLOCK_ALL ? LEVELS.length - 1 : loadProgress();  // 已解锁最大索引（UNLOCK_ALL 测试开关可全解锁）
         this.menuCursor = 0;              // 菜单光标位置
-        this._levelClearTimer = 0;        // 通关停留计时(ms)
         this.testMode = false;            // 测试地图模式（沙盒：自由生成怪物/物件）
         this._testMapVisible = SHOW_TEST_MAP;   // 菜单测试地图卡片显隐（` 键可临时切换）
         this._menuPage = 0;                   // 菜单分页（0 起；光标跨页自动翻页）
@@ -178,7 +183,6 @@ class Game {
         this._roundScoreBase = this.score;    // 本关得分基线（广告双倍 + 重试/返回主界面回滚用）
         this._adDoubleUsed = false;           // 本关双倍奖励是否已领
         if (typeof AdManager !== 'undefined') AdManager.hideBanner();   // 进游戏收起菜单横幅
-        this._levelClearTimer = 0;
         this.bonusMode = false;
         this.bossMode = false;
         this.bonusFruits = [];
@@ -806,7 +810,7 @@ class Game {
             // 处理复活队列
             processRespawn(dt);
             // 通关检测：所有地板已变灰 → 显示胜利画面 → 解锁并进入下一关（测试地图不判通关）
-            if (!this.bossMode && !this.testMode && map && map.areAllFlipped() && this._levelClearTimer === 0) {
+            if (!this.bossMode && !this.testMode && map && map.areAllFlipped()) {
                 clearAllFlips();
                 gameInput.enabled = false;
                 // 评级结算（方案三条件制）：S=不死通关 / A=剩余≥30s / B=通关
@@ -826,23 +830,12 @@ class Game {
                 };
                 this._lastRoundScore = this.score - this._roundScoreBase;   // 本关得分（广告双倍用，含首通/评级奖励）
                 if (typeof Sfx !== 'undefined') Sfx.play('clear');   // [C] 通关音效
-                this._levelClearTimer = 3000;  // 3秒后进入下一关
+                this.gameWin = true;           // 主权交给玩家：CLEAR 画面停留，玩家按空格/Enter/点击才进入下一关
                 this._unlockNext();            // 通关 → 解锁下一关
-                console.log('[Game] 通关！3秒后进入下一关 | 评级 ' + rating + ' | 评级分 +' + ratingGain + ' | 首通分 +' + firstGain);
+                console.log('[Game] 通关！等待玩家确认进入下一关 | 评级 ' + rating + ' | 评级分 +' + ratingGain + ' | 首通分 +' + firstGain);
             }
         }
         
-        // 通关胜利画面停留计时
-        if (this._levelClearTimer > 0) {
-            this._levelClearTimer -= dt;
-            this.gameWin = true;  // 显示 CLEAR 画面
-            if (this._levelClearTimer <= 0) {
-                this._levelClearTimer = 0;
-                this.gameWin = false;
-                this._advanceToNextLevel();
-            }
-            return;
-        }
     }
     
     // 解锁下一关（经 UserAuth 通道持久化）
@@ -854,6 +847,29 @@ class Game {
             const name = LEVELS[next] ? LEVELS[next].name : '全部通关';
             console.log(`[Level] 解锁: ${name} (索引${next})`);
         }
+    }
+
+    // 结算画面统一确认（空格/Enter/点击画布）：通关画面 → 下一关；彩蛋结算 → 下一回合
+    confirmSettle() {
+        if (this.gameWin) this._advanceFromClear();
+        else if (this.bonusMode && this.bonusPhase === 'settlement') this._advanceFromBonusSettle();
+    }
+
+    // 通关画面 → 下一关（玩家按空格/Enter 或点击画布触发；主权交给玩家，无自动倒计时）
+    _advanceFromClear() {
+        if (!this.gameWin || this.paused) return;
+        this.gameWin = false;
+        this._advanceToNextLevel();
+    }
+
+    // 彩蛋结算画面 → 下一回合（玩家按空格/Enter 或点击画布触发；主权交给玩家）
+    _advanceFromBonusSettle() {
+        if (!this.bonusMode || this.bonusPhase !== 'settlement') return;
+        if (this._bonusEndTimer) { clearTimeout(this._bonusEndTimer); this._bonusEndTimer = null; }
+        this.bonusMode = false;
+        this.bonusBombs = new Set();
+        this.bonusFruits = [];
+        this._advanceToNextLevel();
     }
     
     // 进入下一关（levelIndex + 1）
@@ -1765,15 +1781,7 @@ class Game {
                 break;
                 
             case 'settlement':
-                if (this.bonusPhaseTimer <= 0) {
-                    // 结算结束 → 直接进入正常回合（原重入 _endBonusRound 会造成二次结算跳转）
-                    if (this._bonusEndTimer) { clearTimeout(this._bonusEndTimer); this._bonusEndTimer = null; }
-                    this.bonusMode = false;
-                    this.bonusBombs = new Set();
-                    this.bonusFruits = [];
-                    console.log('[Bonus][LOG] 结束: 结算到期 → 进入下一关');
-                    this._advanceToNextLevel();
-                }
+                // 主权交给玩家：结算画面停留，等待玩家按空格/Enter/点击进入下一关（confirmSettle 统一路由）
                 break;
         }
     }
@@ -1932,16 +1940,15 @@ class Game {
         ctx.strokeText(`TOTAL: +${shownTotal}`, CANVAS_WIDTH / 2, y + 30);
         ctx.fillText(`TOTAL: +${shownTotal}`, CANVAS_WIDTH / 2, y + 30);
 
-        // 倒计时（滚动结束后出现）
+        // 推进提示（滚动结束后出现；主权交给玩家）
         if (elapsed > 1500) {
-            const remain = Math.ceil(this.bonusPhaseTimer / 1000);
             ctx.font = uiFont('cn', 24, true);
             ctx.strokeStyle = 'rgba(0,0,0,0.5)';
             ctx.lineWidth = 2;
             const tAlpha = 0.5 + 0.5 * Math.sin(Date.now() / 400);
             ctx.fillStyle = `rgba(255,255,255,${tAlpha})`;
-            ctx.strokeText(T('bonus.next', remain), CANVAS_WIDTH / 2, y + 80);
-            ctx.fillText(T('bonus.next', remain), CANVAS_WIDTH / 2, y + 80);
+            ctx.strokeText(T('bonus.next'), CANVAS_WIDTH / 2, y + 80);
+            ctx.fillText(T('bonus.next'), CANVAS_WIDTH / 2, y + 80);
         }
 
         ctx.restore();
@@ -1975,22 +1982,14 @@ class Game {
         
         // 奖励关卡结算阶段按空格 → 直接进入下一关
         if (this.bonusMode) {
-            if (this.bonusPhase === 'settlement') {
-                if (this._bonusEndTimer) { clearTimeout(this._bonusEndTimer); this._bonusEndTimer = null; }
-                this.bonusMode = false;
-                this.bonusBombs = new Set();
-                this.bonusFruits = [];
-                this._advanceToNextLevel();
-            }
+            if (this.bonusPhase === 'settlement') this._advanceFromBonusSettle();
             return;
         }
         
         // 通关画面停留期间按空格 → 直接进入下一关
         if (this.gameWin) {
-            console.log(`[Game] 通关快进下一关 (来源: ${reason})`);
-            this._levelClearTimer = 0;
-            this.gameWin = false;
-            this._advanceToNextLevel();
+            console.log(`[Game] 玩家确认 → 进入下一关 (来源: ${reason})`);
+            this._advanceFromClear();
             return;
         }
         
