@@ -1215,13 +1215,14 @@ class Game {
             color: `rgba(255, 255, 100, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
         });
 
-        // 看广告双倍奖励提示（激励视频就绪才显示，金色闪烁；未就绪时不画饼）
-        if (typeof AdManager !== 'undefined' && AdManager.isReady('rewarded')) {
-            drawOutlinedText(ctx, T('clear.adDouble'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 160, {
-                size: 18, font: uiFont('cn', 18), baseline: 'middle',
-                color: `rgba(255, 215, 0, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
-            });
-        }
+        // 提示行（广告双倍就绪才显示；返回主界面常显）
+        const hints = [];
+        if (typeof AdManager !== 'undefined' && AdManager.isReady('rewarded')) hints.push(T('clear.adDouble'));
+        hints.push(T('clear.backMenu'));
+        drawOutlinedText(ctx, hints.join('      '), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 160, {
+            size: 18, font: uiFont('cn', 18), baseline: 'middle',
+            color: `rgba(255, 215, 0, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
+        });
 
         ctx.restore();
     }
