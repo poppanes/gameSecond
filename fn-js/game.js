@@ -35,6 +35,13 @@ let map = null;
 // 游戏总时长（毫秒）
 const GAME_DURATION = 150 * 1000;
 
+// 关卡评级（方案三条件制）：S=不死通关 / A=剩余≥30s / B=通关；只升不降，升级按新档全额给分
+const RATING_RANK = { B: 1, A: 2, S: 3 };
+const RATING_SCORE = { S: 50, A: 25, B: 5 };
+const FIRST_CLEAR_SCORE = 25;         // 关卡首次通关奖励（30 个普通关；彩蛋/BOSS 不适用）
+const RATING_TIME_MS = 30000;         // A 级时间线：通关时剩余 ≥30s
+const RATINGS_KEY = 'gameSecond_ratings_v1';
+
 // 奖励关卡配置
 const BONUS_FLASH_DURATION = 5000;      // 闪烁阶段 5秒
 const BONUS_PLAY_DURATION = 30000;      // 翻牌阶段 30秒
@@ -166,6 +173,7 @@ class Game {
         this.gameOver = false;
         this.gameWin = false;
         this._gameOverCause = null;           // 死因标记（'timeout'/'defeated'），game over 时设置
+        this._roundDetail = null;             // 本关结算明细（CLEAR 画面展示用）
         this.timeLeft = GAME_DURATION;
         this._roundScoreBase = this.score;    // 本关得分基线（广告双倍 + 重试/返回主界面回滚用）
         this._adDoubleUsed = false;           // 本关双倍奖励是否已领
@@ -190,6 +198,7 @@ class Game {
     // 开始一个正常关卡
     _startNormalRound(config) {
         this.timeLeft = getLevelTime(config);
+        this._roundNoDeath = true;   // 评级 S 条件：本关不死通关（玩家进入死亡链即破）
         
         // 初始化地图
         map = new Map(this.ctx);
@@ -773,11 +782,26 @@ class Game {
             if (!this.bossMode && !this.testMode && map && map.areAllFlipped() && this._levelClearTimer === 0) {
                 clearAllFlips();
                 gameInput.enabled = false;
-                this._lastRoundScore = this.score - this._roundScoreBase;   // 本关得分（广告双倍用）
+                // 评级结算（方案三条件制）：S=不死通关 / A=剩余≥30s / B=通关
+                // 只升不降：升级/首通按新档全额给分，同档或降级不给；彩蛋/BOSS 不走此路径
+                const rating = this._roundNoDeath ? 'S' : (this.timeLeft >= RATING_TIME_MS ? 'A' : 'B');
+                const oldRating = this._getRating(this.levelIndex);
+                const firstClear = !oldRating;   // 首次通关 = 无评级记录（首通分只发一次）
+                const upgraded = firstClear || RATING_RANK[rating] > RATING_RANK[oldRating];
+                const ratingGain = upgraded ? RATING_SCORE[rating] : 0;
+                const firstGain = firstClear ? FIRST_CLEAR_SCORE : 0;
+                if (firstGain) this.addScore(firstGain);
+                if (ratingGain) this.addScore(ratingGain);
+                this._setRating(this.levelIndex, upgraded ? rating : oldRating);
+                this._roundDetail = {
+                    fruit: (this.score - this._roundScoreBase) - firstGain - ratingGain,
+                    firstGain, rating, ratingGain, upgraded,
+                };
+                this._lastRoundScore = this.score - this._roundScoreBase;   // 本关得分（广告双倍用，含首通/评级奖励）
                 if (typeof Sfx !== 'undefined') Sfx.play('clear');   // [C] 通关音效
                 this._levelClearTimer = 3000;  // 3秒后进入下一关
                 this._unlockNext();            // 通关 → 解锁下一关
-                console.log('[Game] 通关！3秒后进入下一关');
+                console.log('[Game] 通关！3秒后进入下一关 | 评级 ' + rating + ' | 评级分 +' + ratingGain + ' | 首通分 +' + firstGain);
             }
         }
         
@@ -1098,15 +1122,45 @@ class Game {
             color: UI_THEME.color.white, strokeColor: 'rgba(0,0,0,0.5)', strokeWidth: 3, alpha: fade,
         });
 
+        // 本关结算：评级盖章（标题上方大字）+ 得分明细（水果 / 首次通关 / 评级）
+        if (this._roundDetail) {
+            const d = this._roundDetail;
+            const stampColor = d.rating === 'S' ? UI_THEME.color.gold
+                : (d.rating === 'A' ? UI_THEME.color.blue : UI_THEME.color.white);
+            drawOutlinedText(ctx, d.rating, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 112, {
+                size: 52, font: uiFont('pixel', 52), color: stampColor,
+                strokeColor: UI_THEME.color.black, strokeWidth: 7, alpha: fade,
+            });
+            const fruitLine = T('clear.detail.fruit', d.fruit);
+            drawOutlinedText(ctx, fruitLine, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 52, {
+                size: UI_THEME.size.body, font: uiFontAuto(fruitLine, UI_THEME.size.body), baseline: 'middle',
+                color: UI_THEME.color.white, stroke: false, alpha: fade,
+            });
+            if (d.firstGain > 0) {
+                const firstLine = T('clear.detail.first', d.firstGain);
+                drawOutlinedText(ctx, firstLine, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 74, {
+                    size: UI_THEME.size.body, font: uiFontAuto(firstLine, UI_THEME.size.body), baseline: 'middle',
+                    color: UI_THEME.color.gold, stroke: false, alpha: fade,
+                });
+            }
+            const ratingLine = d.ratingGain > 0
+                ? T('clear.detail.rating', d.rating, d.ratingGain)
+                : T('clear.detail.ratingKeep', d.rating);
+            drawOutlinedText(ctx, ratingLine, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 96, {
+                size: UI_THEME.size.body, font: uiFontAuto(ratingLine, UI_THEME.size.body), baseline: 'middle',
+                color: d.ratingGain > 0 ? UI_THEME.color.gold : UI_THEME.color.dim, stroke: false, alpha: fade,
+            });
+        }
+
         // 下一关提示（闪烁效果）
-        drawOutlinedText(ctx, T('clear.next'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 70, {
+        drawOutlinedText(ctx, T('clear.next'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 128, {
             size: UI_THEME.size.sub, font: uiFont('cn', UI_THEME.size.sub), baseline: 'middle',
             color: `rgba(255, 255, 100, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
         });
 
         // 看广告双倍奖励提示（激励视频就绪才显示，金色闪烁；未就绪时不画饼）
         if (typeof AdManager !== 'undefined' && AdManager.isReady('rewarded')) {
-            drawOutlinedText(ctx, T('clear.adDouble'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 105, {
+            drawOutlinedText(ctx, T('clear.adDouble'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 160, {
                 size: 18, font: uiFont('cn', 18), baseline: 'middle',
                 color: `rgba(255, 215, 0, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
             });
@@ -1454,6 +1508,24 @@ class Game {
     }
     _saveScore() {
         UserAuth.saveKV('fn_score', String(this.score));
+    }
+
+    // 关卡评级存取（JSON blob 经 UserAuth 通道持久化；结构 { 关卡索引: 'B'|'A'|'S' }，只升不降）
+    _getRating(idx) {
+        const r = this._ratings();
+        return r[idx] || null;
+    }
+    _setRating(idx, rating) {
+        const r = this._ratings();
+        r[idx] = rating;
+        UserAuth.saveKV(RATINGS_KEY, JSON.stringify(r));
+    }
+    _ratings() {
+        if (!this._ratingsCache) {
+            try { this._ratingsCache = JSON.parse(UserAuth.loadKV(RATINGS_KEY, '{}')) || {}; }
+            catch (err) { this._ratingsCache = {}; }
+        }
+        return this._ratingsCache;
     }
     
     // ============================================

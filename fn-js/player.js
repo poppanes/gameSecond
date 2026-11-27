@@ -98,6 +98,7 @@ class Player {
     // isFinal=true（命耗尽）→ 链尾 game over；false（受伤重生）→ 链尾 1.5s 后生成角色
     _startDeath(isFinal = true) {
         this.dying = true;
+        if (typeof game !== 'undefined' && game) game._roundNoDeath = false;   // 死亡破无伤（评级 S 条件）
         this.deathFinal = isFinal;
         this.deathStart = performance.now();
         this.deathTotal = isFinal ? (this.deathAnim + this.deathLie) : 1500;   // 受伤重生链固定 1.5s
