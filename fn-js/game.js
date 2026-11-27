@@ -494,6 +494,33 @@ class Game {
                 }
                 break;
             }
+            case 'Digit9': {
+                // 测试辅助：清除累计总分（钱包归 0 并落盘；HI-SCORE 保留不受影响）
+                this.score = 0;
+                this._saveScore();
+                console.log('[test] 累计总分已清除（HI-SCORE 保留）');
+                break;
+            }
+            case 'Digit0': {
+                // 测试辅助：清除全部关卡评级（评级存档清空并落盘；首通/评级奖励可重新触发）
+                this._ratingsCache = {};
+                UserAuth.saveKV(RATINGS_KEY, '{}');
+                console.log('[test] 全部关卡评级已清除（首通/评级奖励可重新触发）');
+                break;
+            }
+            case 'KeyU': {
+                // 测试辅助：清除当前关卡的评级（普通关内使用；下次通关重新结算首通/评级）
+                if (this.levelIndex < 0) { console.log('[test] 沙盒无关卡上下文——KeyU 请在普通关内使用'); break; }
+                const r = this._ratings();
+                if (r[this.levelIndex]) {
+                    delete r[this.levelIndex];
+                    UserAuth.saveKV(RATINGS_KEY, JSON.stringify(r));
+                    console.log(`[test] 关卡 ${this.levelIndex} 的评级已清除（下次通关重新结算首通/评级）`);
+                } else {
+                    console.log(`[test] 关卡 ${this.levelIndex} 无评级记录`);
+                }
+                break;
+            }
             case 'Escape': case 'Backspace':
                 this._backToMenu();
                 break;
@@ -1468,6 +1495,13 @@ class Game {
         const line4 = '[Esc/Backspace]返回菜单  [空格]重开沙盒  [方向键/WASD]移动  [O]传送门(入口→出口→取消)  [P]怪物碰撞盒';
         ctx.strokeText(line4, cx, y);
         ctx.fillText(line4, cx, y);
+
+        // 第五行：数据清除（测试辅助；普通关内同样可用）
+        y += 26;
+        ctx.fillStyle = '#d98a8a';
+        const line5 = '数据清除: [9]清累计总分  [0]清全部评级  [U]清当前关评级（普通关内可用）';
+        ctx.strokeText(line5, cx, y);
+        ctx.fillText(line5, cx, y);
 
         // 传送门待配对入口标记：金色闪烁圈 + "入口"提示（三态放置的中间态可视化）
         if (this._portalPlacing) {

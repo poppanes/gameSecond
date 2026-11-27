@@ -100,6 +100,11 @@ class GameInput extends InputHandler {
                 if (game.pauseKeyDown(code)) return;
             }
         }
+        // 数据清除键（测试辅助）：沙盒/普通关均可用（菜单不生效）——[9]清累计总分 [0]清全部评级 [U]清当前关评级
+        if (game && (code === 'Digit9' || code === 'Digit0' || code === 'KeyU')) {
+            game.testKeyDown(code);
+            return;
+        }
         // 测试地图：测试专用键转发（移动键仍走下方正常移动逻辑）
         if (game && game.testMode) {
             const testKeys = ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit8',
