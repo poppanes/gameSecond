@@ -32,7 +32,7 @@ body {
 .crt-wrap {
     position: relative;
     width: fit-content;
-    margin: 0 auto;
+    margin: 100px auto 0;   /* 整体下移 100px：画布+机框+CRT 覆盖层同步移动，保持严格对齐 */
     padding: 14px;
     border-radius: 26px;
     background: linear-gradient(160deg, #1a1a30 0%, #0c0c1a 55%, #14142a 100%);
