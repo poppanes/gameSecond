@@ -91,10 +91,14 @@ class Game {
         ctx = (window.CRT ? CRT.wrap(this.canvas) : this.canvas.getContext('2d'));
         this.ctx = ctx;
 
-        // 通关画面/彩蛋结算：点击画布 → 进入下一关（主权交给玩家；空格/Enter 同效，confirmSettle 统一路由）
-        this.canvas.addEventListener('mousedown', () => {
+        // 通关画面/彩蛋结算：点击画布 → 命中按钮走 TouchUI（手机端主通道），未命中按钮时点击任意处兜底确认
+        this.canvas.addEventListener('mousedown', (e) => {
             if (this.mode !== 'playing' || this.paused) return;
-            this.confirmSettle();
+            const rect = this.canvas.getBoundingClientRect();
+            const px = (e.clientX - rect.left) * (CANVAS_WIDTH / rect.width);
+            const py = (e.clientY - rect.top) * (CANVAS_HEIGHT / rect.height);
+            if (TouchUI.handleTap(px, py)) return;   // 命中按钮（下一关/双倍/主界面等）
+            this.confirmSettle();                     // 无按钮可点 → 点击任意处确认进入下一关
         });
         
         // 剩余时间（ms）
@@ -942,6 +946,7 @@ class Game {
     render() {
         // 清空画布
         this.ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        TouchUI.beginFrame();   // 触控按钮命中区每帧重建（防残帧误触）
 
         // 覆盖层动画起点检测（CLEAR / GAME OVER 首帧记录，非覆盖态自动复位）
         if (this.gameWin || this.gameOver) {
@@ -1209,20 +1214,18 @@ class Game {
             });
         }
 
-        // 下一关提示（闪烁效果）
-        drawOutlinedText(ctx, T('clear.next'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 128, {
-            size: UI_THEME.size.sub, font: uiFont('cn', UI_THEME.size.sub), baseline: 'middle',
-            color: `rgba(255, 255, 100, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
-        });
-
-        // 提示行（广告双倍就绪才显示；返回主界面常显）
-        const hints = [];
-        if (typeof AdManager !== 'undefined' && AdManager.isReady('rewarded')) hints.push(T('clear.adDouble'));
-        hints.push(T('clear.backMenu'));
-        drawOutlinedText(ctx, hints.join('      '), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 160, {
-            size: 18, font: uiFont('cn', 18), baseline: 'middle',
-            color: `rgba(255, 215, 0, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
-        });
+        // 操作按钮（触屏/鼠标可点，手机端主操作入口；键盘快捷键：空格/Enter 确认 · D 双倍 · Esc 主界面）
+        const bw = 190, bh = 44, gap = 20;
+        const rowY = CANVAS_HEIGHT / 2 + 150;
+        const adReady = typeof AdManager !== 'undefined' && AdManager.isReady('rewarded') && this._lastRoundScore > 0;
+        const rowX = adReady ? (CANVAS_WIDTH - (bw * 3 + gap * 2)) / 2 : (CANVAS_WIDTH - (bw * 2 + gap)) / 2;
+        TouchUI.button(ctx, { x: rowX, y: rowY, w: bw, h: bh, label: T('clear.btnNext'), kind: 'primary', onTap: () => this._advanceFromClear() });
+        if (adReady) {
+            TouchUI.button(ctx, { x: rowX + bw + gap, y: rowY, w: bw, h: bh, label: T('clear.btnDouble'), kind: 'normal', onTap: () => this.requestAdDoubleScore() });
+            TouchUI.button(ctx, { x: rowX + (bw + gap) * 2, y: rowY, w: bw, h: bh, label: T('clear.btnMenu'), kind: 'normal', onTap: () => this._backToMenu() });
+        } else {
+            TouchUI.button(ctx, { x: rowX + bw + gap, y: rowY, w: bw, h: bh, label: T('clear.btnMenu'), kind: 'normal', onTap: () => this._backToMenu() });
+        }
 
         ctx.restore();
     }
