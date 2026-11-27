@@ -825,7 +825,6 @@ class Game {
                 if (ratingGain) this.addScore(ratingGain);
                 this._setRating(this.levelIndex, upgraded ? rating : oldRating);
                 this._roundDetail = {
-                    fruit: (this.score - this._roundScoreBase) - firstGain - ratingGain,
                     firstGain, rating, ratingGain, upgraded,
                 };
                 this._lastRoundScore = this.score - this._roundScoreBase;   // 本关得分（广告双倍用，含首通/评级奖励）
@@ -1185,7 +1184,7 @@ class Game {
             color: UI_THEME.color.white, strokeColor: 'rgba(0,0,0,0.5)', strokeWidth: 3, alpha: fade,
         });
 
-        // 本关结算：评级盖章（标题上方大字）+ 得分明细（水果 / 首次通关 / 评级）
+        // 本关结算：评级盖章（标题上方大字）+ 得分明细（首次通关 / 评级；水果分不入明细——无箱关卡恒为 0 属噪音）
         if (this._roundDetail) {
             const d = this._roundDetail;
             const stampColor = d.rating === 'S' ? UI_THEME.color.gold
@@ -1194,14 +1193,9 @@ class Game {
                 size: 52, font: uiFont('pixel', 52), color: stampColor,
                 strokeColor: UI_THEME.color.black, strokeWidth: 7, alpha: fade,
             });
-            const fruitLine = T('clear.detail.fruit', d.fruit);
-            drawOutlinedText(ctx, fruitLine, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 52, {
-                size: UI_THEME.size.body, font: uiFontAuto(fruitLine, UI_THEME.size.body), baseline: 'middle',
-                color: UI_THEME.color.white, stroke: false, alpha: fade,
-            });
             if (d.firstGain > 0) {
                 const firstLine = T('clear.detail.first', d.firstGain);
-                drawOutlinedText(ctx, firstLine, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 74, {
+                drawOutlinedText(ctx, firstLine, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 52, {
                     size: UI_THEME.size.body, font: uiFontAuto(firstLine, UI_THEME.size.body), baseline: 'middle',
                     color: UI_THEME.color.gold, stroke: false, alpha: fade,
                 });
@@ -1209,7 +1203,7 @@ class Game {
             const ratingLine = d.ratingGain > 0
                 ? T('clear.detail.rating', d.rating, d.ratingGain)
                 : T('clear.detail.ratingKeep', d.rating);
-            drawOutlinedText(ctx, ratingLine, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 96, {
+            drawOutlinedText(ctx, ratingLine, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 74, {
                 size: UI_THEME.size.body, font: uiFontAuto(ratingLine, UI_THEME.size.body), baseline: 'middle',
                 color: d.ratingGain > 0 ? UI_THEME.color.gold : UI_THEME.color.dim, stroke: false, alpha: fade,
             });
