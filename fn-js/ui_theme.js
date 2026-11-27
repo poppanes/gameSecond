@@ -61,6 +61,14 @@ const UI_STRINGS = {
         'over.retry':      'Space: Retry this stage',
         'over.adRevive':   'R: Watch ad to revive',
         'over.scoreLine':  'Round score: %s · Total: %s',
+        'boss.title':      'THANK YOU!',
+        'boss.thanks':     'Thank you for playing!',
+        'boss.sub1':       'All stages clear · The Ghost King is defeated',
+        'boss.sub2':       'PVP & more coming soon',
+        'boss.score':      'TOTAL SCORE: %s',
+        'bonus.flashTitle': 'BONUS ROUND!',
+        'bonus.flashSub':  'Match the hidden fruits!',
+        'bonus.next':      'Next round in %ss...',
     },
     zh: {
         'menu.title':      'STAGE SELECT',            // 街机招牌词保留像素英文（风格载体）
@@ -98,6 +106,14 @@ const UI_STRINGS = {
         'over.retry':      '空格键重试本关',
         'over.adRevive':   'R: 看广告复活',
         'over.scoreLine':  '本关得分：%s · 累计总分：%s',
+        'boss.title':      'THANK YOU!',
+        'boss.thanks':     '感谢游戏体验',
+        'boss.sub1':       '全部通关 · 幽灵王已被击败',
+        'boss.sub2':       '二期 · PVP 对战模式 · 敬请期待',
+        'boss.score':      '累计总分：%s',
+        'bonus.flashTitle': 'BONUS ROUND!',
+        'bonus.flashSub':  '找出隐藏的水果！',
+        'bonus.next':      '下一关 %ss 后...',
     },
 };
 

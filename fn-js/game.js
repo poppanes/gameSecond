@@ -1003,26 +1003,46 @@ class Game {
     // BOSS 全通关感谢结算面板（THANK YOU + 倒计时自动回菜单）
     _drawBossVictory() {
         const ctx = this.ctx;
-        ctx.fillStyle = 'rgba(0,0,0,0.78)';
+        ctx.save();
+        ctx.fillStyle = `rgba(0,0,0,${UI_THEME.overlay.heavy})`;
         ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = 'bold 46px Arial';
-        ctx.fillStyle = '#ffd700';
-        ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-        ctx.lineWidth = 6;
-        ctx.strokeText('THANK YOU!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 90);
-        ctx.fillText('THANK YOU!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 90);
-        ctx.font = 'bold 36px Arial';
-        ctx.fillStyle = '#fff';
-        ctx.strokeText('感谢游戏体验', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 20);
-        ctx.fillText('感谢游戏体验', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 20);
-        ctx.font = '24px Arial';
-        ctx.fillStyle = '#7fd7ff';
-        ctx.fillText('全部通关 · 幽灵王已被击败', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 34);
-        ctx.font = '20px Arial';
-        ctx.fillStyle = '#c9a6ff';
-        ctx.fillText('二期 · PVP 对战模式 · 敬请期待', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 90);
+
+        // 终局面板框（与暂停/彩蛋结算同一视觉母题：panelBg + 霓虹描边）
+        const boxW = 560, boxH = 420;
+        const bx = (CANVAS_WIDTH - boxW) / 2, by = (CANVAS_HEIGHT - boxH) / 2;
+        ctx.fillStyle = UI_THEME.color.panelBg;
+        ctx.strokeStyle = UI_THEME.color.panelLine;
+        ctx.lineWidth = 4;
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.strokeRect(bx, by, boxW, boxH);
+
+        const cx = CANVAS_WIDTH / 2;
+        // 标题（像素字 + 粗描边）
+        drawOutlinedText(ctx, T('boss.title'), cx, by + 70, {
+            size: 30, font: uiFont('pixel', 30), color: UI_THEME.color.gold,
+            strokeColor: UI_THEME.color.black, strokeWidth: 6, baseline: 'middle',
+        });
+        // 感谢语
+        drawOutlinedText(ctx, T('boss.thanks'), cx, by + 130, {
+            size: 30, bold: true, font: uiFont('cn', 30, true), color: UI_THEME.color.white,
+            strokeColor: 'rgba(0,0,0,0.7)', strokeWidth: 4, baseline: 'middle',
+        });
+        // 战报
+        drawOutlinedText(ctx, T('boss.sub1'), cx, by + 190, {
+            size: UI_THEME.size.body, font: uiFont('cn', UI_THEME.size.body), color: UI_THEME.color.blue,
+            stroke: false, baseline: 'middle',
+        });
+        // 累计总分（钱包实时值，金色像素字）
+        drawOutlinedText(ctx, T('boss.score', this.score), cx, by + 240, {
+            size: 20, font: uiFont('pixel', 20), color: UI_THEME.color.gold,
+            strokeColor: 'rgba(0,0,0,0.7)', strokeWidth: 4, baseline: 'middle',
+        });
+        // 下期预告
+        drawOutlinedText(ctx, T('boss.sub2'), cx, by + 300, {
+            size: 18, font: uiFont('cn', 18), color: UI_THEME.color.purple,
+            stroke: false, baseline: 'middle',
+        });
+        ctx.restore();
     }
     _renderBonus() {
         if (this.bonusPhase === 'flashing') {
@@ -1812,7 +1832,7 @@ class Game {
         ctx.save();
 
         // 半透明遮罩
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+        ctx.fillStyle = `rgba(0, 0, 0, ${UI_THEME.overlay.heavy})`;
         ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
         // 结算滚动进度：elapsed ∈ [0, ∞)，项依次渐现、总分滚动累加
@@ -1822,7 +1842,7 @@ class Game {
         // 标题（按结束原因区分：全收集 CLEAR / 超时 TIME UP / 炸弹 BOOM）
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = `24px ${ARCADE_FONT}`;
+        ctx.font = uiFont('pixel', 24);
         let title = 'BONUS ROUND CLEAR!', titleColor = '#ffd700';
         if (this._bonusEndReason === 'timeout') { title = 'TIME UP!'; titleColor = '#ff8a5c'; }
         else if (this._bonusEndReason === 'bomb') { title = 'BOOM!'; titleColor = '#e94560'; }
@@ -1853,9 +1873,9 @@ class Game {
                 if (img && img.complete) ctx.drawImage(img, CANVAS_WIDTH / 2 - 200, y - 18, 36, 36);
 
                 // 数量×分数
-                ctx.font = 'bold 28px Arial';
+                ctx.font = uiFont('cn', 28, true);
                 ctx.globalAlpha = itemT;
-                ctx.fillStyle = '#fff';
+                ctx.fillStyle = UI_THEME.color.white;
                 ctx.strokeStyle = 'rgba(0,0,0,0.6)';
                 ctx.lineWidth = 3;
                 ctx.textAlign = 'left';
@@ -1871,9 +1891,9 @@ class Game {
         const rollT = ease(Math.max(0, (elapsed - 400) / 1000));
         const shownTotal = Math.floor(totalBonus * rollT);
         ctx.textAlign = 'center';
-        ctx.font = `20px ${ARCADE_FONT}`;
-        ctx.fillStyle = '#ffd700';
-        ctx.strokeStyle = '#000';
+        ctx.font = uiFont('pixel', 20);
+        ctx.fillStyle = UI_THEME.color.gold;
+        ctx.strokeStyle = UI_THEME.color.black;
         ctx.lineWidth = 4;
         ctx.strokeText(`TOTAL: +${shownTotal}`, CANVAS_WIDTH / 2, y + 30);
         ctx.fillText(`TOTAL: +${shownTotal}`, CANVAS_WIDTH / 2, y + 30);
@@ -1881,13 +1901,13 @@ class Game {
         // 倒计时（滚动结束后出现）
         if (elapsed > 1500) {
             const remain = Math.ceil(this.bonusPhaseTimer / 1000);
-            ctx.font = 'bold 24px Arial';
+            ctx.font = uiFont('cn', 24, true);
             ctx.strokeStyle = 'rgba(0,0,0,0.5)';
             ctx.lineWidth = 2;
             const tAlpha = 0.5 + 0.5 * Math.sin(Date.now() / 400);
             ctx.fillStyle = `rgba(255,255,255,${tAlpha})`;
-            ctx.strokeText(`Next round in ${remain}s...`, CANVAS_WIDTH / 2, y + 80);
-            ctx.fillText(`Next round in ${remain}s...`, CANVAS_WIDTH / 2, y + 80);
+            ctx.strokeText(T('bonus.next', remain), CANVAS_WIDTH / 2, y + 80);
+            ctx.fillText(T('bonus.next', remain), CANVAS_WIDTH / 2, y + 80);
         }
 
         ctx.restore();
@@ -1897,17 +1917,14 @@ class Game {
     _drawFlashingNotice() {
         const ctx = this.ctx;
         ctx.save();
-        ctx.textAlign = 'center';
-        ctx.font = `22px ${ARCADE_FONT}`;
-        ctx.fillStyle = '#ffd700';
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 4;
-        ctx.strokeText('BONUS ROUND!', CANVAS_WIDTH / 2, 80);
-        ctx.fillText('BONUS ROUND!', CANVAS_WIDTH / 2, 80);
-        ctx.font = '20px Arial';
-        ctx.fillStyle = '#fff';
-        ctx.strokeText('Match the hidden fruits!', CANVAS_WIDTH / 2, 115);
-        ctx.fillText('Match the hidden fruits!', CANVAS_WIDTH / 2, 115);
+        drawOutlinedText(ctx, T('bonus.flashTitle'), CANVAS_WIDTH / 2, 80, {
+            size: 22, font: uiFont('pixel', 22), color: UI_THEME.color.gold,
+            strokeColor: UI_THEME.color.black, strokeWidth: 4, baseline: 'alphabetic',
+        });
+        drawOutlinedText(ctx, T('bonus.flashSub'), CANVAS_WIDTH / 2, 115, {
+            size: 20, font: uiFontAuto(T('bonus.flashSub'), 20), color: UI_THEME.color.white,
+            strokeColor: 'rgba(0,0,0,0.6)', baseline: 'alphabetic',
+        });
         ctx.restore();
     }
 
