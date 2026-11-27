@@ -195,6 +195,7 @@ class Player {
                 if (this.deathFinal) {
                     // 最终死亡：链尾 → game over
                     if (game && !game.gameOver) {
+                        game._gameOverCause = 'defeated';   // 死因标记（结算画面区分文案）
                         game.gameOver = true;
                         if (gameInput) gameInput.enabled = false;
                         console.log('[Player] 死亡链结束 → game over');

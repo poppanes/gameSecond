@@ -56,6 +56,7 @@ const UI_STRINGS = {
         'over.cause.defeated':  'You were defeated!',
         'over.retry':      'Space: Retry this stage',
         'over.adRevive':   'R: Watch ad to revive',
+        'over.scoreLine':  'Round score: %s · Total: %s',
     },
     zh: {
         'menu.title':      'STAGE SELECT',            // 街机招牌词保留像素英文（风格载体）
@@ -88,6 +89,7 @@ const UI_STRINGS = {
         'over.cause.defeated':  '你被击败了！',
         'over.retry':      '空格键重试本关',
         'over.adRevive':   'R: 看广告复活',
+        'over.scoreLine':  '本关得分：%s · 累计总分：%s',
     },
 };
 

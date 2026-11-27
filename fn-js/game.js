@@ -43,8 +43,8 @@ const BONUS_FRUIT_COUNT = 12;           // 水果数量
 const BONUS_BOMB_COUNT = 12;            // 炸弹数量（2026-10-20 由 20 下调：密度 35.7%→21.4%，与水果对等）
 const BONUS_FLASH_INTERVAL = 250;       // 闪烁间隔 ms
 
-// 是否显示帧率（调试用，上线可改 false）
-const SHOW_FPS = true;
+// 是否显示帧率（调试开关：上线关闭；沙盒测试模式 FPS 常显，见 render 调用处）
+const SHOW_FPS = false;
 
 // 测试地图工具名（显示用；与 ITEM_TYPES 定版对齐，避免出现 undefined）
 const TEST_TOOL_NAMES = {
@@ -165,6 +165,7 @@ class Game {
     _resetRoundState() {
         this.gameOver = false;
         this.gameWin = false;
+        this._gameOverCause = null;           // 死因标记（'timeout'/'defeated'），game over 时设置
         this.timeLeft = GAME_DURATION;
         this._roundScoreBase = this.score;    // 本关得分基线（广告双倍 + 重试/返回主界面回滚用）
         this._adDoubleUsed = false;           // 本关双倍奖励是否已领
@@ -712,6 +713,7 @@ class Game {
                     if (this._lastTickSec !== sec) { this._lastTickSec = sec; if (typeof Sfx !== 'undefined') Sfx.play('tick'); }
                 }
                 if (this.timeLeft <= 0) {
+                    this._gameOverCause = 'timeout';   // 死因标记（结算画面区分文案）
                     this.gameOver = true;
         if (typeof Sfx !== 'undefined') Sfx.play('gameover');   // [C] 失败音效
                     gameInput.enabled = false;
@@ -882,8 +884,8 @@ class Game {
             this._overlayAnimStart = 0;
         }
         
-        // 帧率显示（最上层，所有模式都画）
-        if (SHOW_FPS) this.drawFps();
+        // 帧率显示（玩家画面关闭；沙盒测试常显便于调参）
+        if (SHOW_FPS || this.testMode) this.drawFps();
         
         // 菜单模式：绘制关卡选择菜单
         if (this.mode === 'menu') {
@@ -1035,6 +1037,7 @@ class Game {
             if (player) {
                 player.draw(this.ctx);
             }
+            this.drawHud(true);   // 翻牌阶段补 HUD（血量/回合/分数；TIME 让位给下方居中计时器）
             this.drawTimer();
         }
 
@@ -1101,11 +1104,13 @@ class Game {
             color: `rgba(255, 255, 100, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
         });
 
-        // 看广告双倍奖励提示（激励视频，金色闪烁）
-        drawOutlinedText(ctx, T('clear.adDouble'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 105, {
-            size: 18, font: uiFont('cn', 18), baseline: 'middle',
-            color: `rgba(255, 215, 0, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
-        });
+        // 看广告双倍奖励提示（激励视频就绪才显示，金色闪烁；未就绪时不画饼）
+        if (typeof AdManager !== 'undefined' && AdManager.isReady('rewarded')) {
+            drawOutlinedText(ctx, T('clear.adDouble'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 105, {
+                size: 18, font: uiFont('cn', 18), baseline: 'middle',
+                color: `rgba(255, 215, 0, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
+            });
+        }
 
         ctx.restore();
     }
@@ -1140,48 +1145,34 @@ class Game {
         ctx.fillText(T('over.title'), 0, 0);
         ctx.restore();
 
-        // 失败原因提示（标题落定后渐显；死因区分文案 = 第 2 步接入）
-        drawOutlinedText(ctx, T('over.cause.timeout'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 25, {
-            size: UI_THEME.size.hint, font: uiFont('pixel', UI_THEME.size.hint), baseline: 'middle',
+        // 失败原因（按死因区分文案：超时 / 被怪击败）
+        const causeText = T(this._gameOverCause === 'defeated' ? 'over.cause.defeated' : 'over.cause.timeout');
+        drawOutlinedText(ctx, causeText, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 25, {
+            size: UI_THEME.size.hint, font: uiFontAuto(causeText, UI_THEME.size.hint), baseline: 'middle',
             color: UI_THEME.color.white, strokeColor: 'rgba(0,0,0,0.5)', strokeWidth: 3, alpha: fade,
         });
 
+        // 得分回顾（钱包实时值；空格重试将回滚本关得分）
+        const scoreLine = T('over.scoreLine', this.score - this._roundScoreBase, this.score);
+        drawOutlinedText(ctx, scoreLine, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 50, {
+            size: UI_THEME.size.body, font: uiFontAuto(scoreLine, UI_THEME.size.body), baseline: 'middle',
+            color: UI_THEME.color.gold, stroke: false,
+        });
+
         // 重试提示（闪烁效果）
-        drawOutlinedText(ctx, T('over.retry'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 70, {
+        drawOutlinedText(ctx, T('over.retry'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 75, {
             size: UI_THEME.size.sub, font: uiFont('cn', UI_THEME.size.sub), baseline: 'middle',
             color: `rgba(255, 255, 100, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
         });
 
-        // 看广告复活提示（激励视频，金色闪烁）
-        drawOutlinedText(ctx, T('over.adRevive'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 105, {
-            size: 18, font: uiFont('cn', 18), baseline: 'middle',
-            color: `rgba(255, 215, 0, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
-        });
+        // 看广告复活提示（激励视频就绪才显示，金色闪烁；未就绪时不画饼）
+        if (typeof AdManager !== 'undefined' && AdManager.isReady('rewarded')) {
+            drawOutlinedText(ctx, T('over.adRevive'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 108, {
+                size: 18, font: uiFont('cn', 18), baseline: 'middle',
+                color: `rgba(255, 215, 0, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
+            });
+        }
 
-        ctx.restore();
-    }
-    
-    // 左上角生命值（P-2 形式）
-    drawLives() {
-        if (!player) return;
-        const ctx = this.ctx;
-        const text = `P-${player.lives}`;
-        
-        ctx.save();
-        ctx.font = `20px ${ARCADE_FONT}`;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        
-        // 生命值耗尽时变红
-        ctx.fillStyle = player.lives <= 0 ? '#ff4444' : '#ffffff';
-        ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-        ctx.lineWidth = 5;
-        
-        // 与倒计时保持同一水平线
-        const x = OFFSET_X;
-        const y = OFFSET_Y / 2;
-        ctx.strokeText(text, x, y);
-        ctx.fillText(text, x, y);
         ctx.restore();
     }
     
@@ -1463,26 +1454,6 @@ class Game {
     }
     _saveScore() {
         UserAuth.saveKV('fn_score', String(this.score));
-    }
-    
-    // 右上角分数显示
-    drawScore() {
-        const ctx = this.ctx;
-        const text = `${this.score}`;
-        
-        ctx.save();
-        ctx.font = `18px ${ARCADE_FONT}`;
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#ffd700';
-        ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-        ctx.lineWidth = 5;
-        
-        const x = OFFSET_X + GRID_WIDTH;
-        const y = OFFSET_Y / 2;
-        ctx.strokeText(text, x, y);
-        ctx.fillText(text, x, y);
-        ctx.restore();
     }
     
     // ============================================
