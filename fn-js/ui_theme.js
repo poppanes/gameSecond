@@ -28,10 +28,10 @@ const UI_STRINGS = {
     en: {
         'menu.title':      'STAGE SELECT',
         'menu.subtitle':   '· SELECT A STAGE ·',
-        'menu.hiscore':    'HI-SCORE',
+        'menu.score':      'SCORE',
         'menu.insertCoin': 'INSERT COIN',
         'menu.page':       'PAGE %s',
-        'menu.navHint':    'Arrow Keys: Select · Enter/Space: Start · Total: %s',
+        'menu.navHint':    'Arrow Keys: Select · Enter/Space: Start',
         'menu.testCard':   'TEST MAP',
         'menu.testSub':    'Sandbox: Free Spawn',
         'menu.locked':     'LOCKED',
@@ -73,10 +73,10 @@ const UI_STRINGS = {
     zh: {
         'menu.title':      'STAGE SELECT',            // 街机招牌词保留像素英文（风格载体）
         'menu.subtitle':   '· 关 卡 选 择 ·',
-        'menu.hiscore':    'HI-SCORE',
+        'menu.score':      'SCORE',
         'menu.insertCoin': 'INSERT COIN',
         'menu.page':       'PAGE %s',
-        'menu.navHint':    '方向键选择 · Enter/空格进入 · 总分：%s',
+        'menu.navHint':    '方向键选择 · Enter/空格进入',
         'menu.testCard':   '测试地图',
         'menu.testSub':    '沙盒：自由生成',
         'menu.locked':     'LOCKED',

@@ -2014,8 +2014,8 @@ class Game {
         drawOutlinedText(ctx, T('menu.subtitle'), CANVAS_WIDTH / 2, 94, {
             size: 15, font: uiFont('cn', 15, true), color: '#8ea6ff', stroke: false, baseline: 'top',
         });
-        // HI-SCORE（街机最高分，经 UserAuth 通道持久化）
-        drawOutlinedText(ctx, T('menu.hiscore') + ' ' + this._hiScore, CANVAS_WIDTH / 2, 116, {
+        // 累计总分（钱包，经 UserAuth 通道持久化）——全游戏唯一分数口径，与商城/结算/HUD 一致
+        drawOutlinedText(ctx, T('menu.score') + ' ' + this.score, CANVAS_WIDTH / 2, 116, {
             size: 10, font: uiFont('pixel', 10), color: UI_THEME.color.gold, stroke: false, baseline: 'top',
         });
 
@@ -2114,7 +2114,7 @@ class Game {
         }
 
         // 底部提示
-        drawOutlinedText(ctx, T('menu.navHint', this.score), CANVAS_WIDTH / 2, CANVAS_HEIGHT - 40, {
+        drawOutlinedText(ctx, T('menu.navHint'), CANVAS_WIDTH / 2, CANVAS_HEIGHT - 40, {
             size: 15, font: uiFont('cn', 15), color: UI_THEME.color.dim, stroke: false, baseline: 'top',
         });
     }
