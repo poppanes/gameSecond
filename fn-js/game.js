@@ -2026,7 +2026,12 @@ class Game {
         const gapX = 16;
         const gapY = 18;
         const startX = (CANVAS_WIDTH - (cols * cardW + (cols - 1) * gapX)) / 2;
-        const startY = 130;
+        // 网格垂直居中：在"标题区下缘（SCORE 行）"与"页码/提示行上缘"之间的剩余空间里居中
+        // 多页共用同一 startY（按满页 4 行网格高度计算），翻页时网格位置稳定不跳动
+        const gridH = 4 * cardH + 3 * gapY;                    // 满页 4 行网格总高 = 494
+        const headerBottom = 128;                              // SCORE 行（y116 + 字号）下缘
+        const footerTop = CANVAS_HEIGHT - 80;                  // PAGE/INSERT COIN 行（y826）上缘
+        const startY = headerBottom + (footerTop - headerBottom - gridH) / 2;
 
         // 分页渲染：4 列 × 4 行/页（关卡 + 测试地图统一遍历，隐藏卡片跳过）
         const total = LEVELS.length + 1;
