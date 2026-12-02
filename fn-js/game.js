@@ -2199,23 +2199,39 @@ class Game {
         ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
         if (this._homePage === 'settings') {
-            // 设置页：音效开关（Enter 切换 / Esc 返回）
-            const boxW = 560, boxH = 220;
-            const bx = (CANVAS_WIDTH - boxW) / 2, by = (CANVAS_HEIGHT - boxH) / 2 - 40;
-            ctx.strokeStyle = '#cfd8ea';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(bx, by, boxW, boxH);
-            drawOutlinedText(ctx, T('home.settingsTitle'), CANVAS_WIDTH / 2, by + 52, {
+            // 设置页：音效开关 + 全量按键操作说明
+            drawOutlinedText(ctx, T('home.settingsTitle'), CANVAS_WIDTH / 2, 90, {
                 size: UI_THEME.size.panel, bold: true, font: uiFont('cn', UI_THEME.size.panel, true),
                 color: UI_THEME.color.gold, stroke: false, baseline: 'middle',
             });
             const soundText = (typeof AUDIO_CONFIG !== 'undefined' && AUDIO_CONFIG.enabled) ? T('sound.on') : T('sound.off');
             const line = T('home.sound', soundText);
-            drawOutlinedText(ctx, (this._homeCursor === 0 ? '▶ ' : '') + line, CANVAS_WIDTH / 2, by + 122, {
+            drawOutlinedText(ctx, (this._homeCursor === 0 ? '▶ ' : '') + line, CANVAS_WIDTH / 2, 165, {
                 size: UI_THEME.size.panel, bold: this._homeCursor === 0, font: uiFontAuto(line, UI_THEME.size.panel, this._homeCursor === 0),
                 color: this._homeCursor === 0 ? UI_THEME.color.gold : UI_THEME.color.option, stroke: false, baseline: 'middle',
             });
-            drawOutlinedText(ctx, T('home.hintSettings'), CANVAS_WIDTH / 2, by + boxH - 30, {
+
+            // 按键操作说明（玩家向全量：移动/翻转/拾取投掷/结算/广告；测试沙盒键见沙盒内帮助）
+            drawOutlinedText(ctx, T('home.keysTitle'), CANVAS_WIDTH / 2, 245, {
+                size: UI_THEME.size.body, bold: true, font: uiFont('cn', UI_THEME.size.body, true),
+                color: UI_THEME.color.blue, stroke: false, baseline: 'middle',
+            });
+            const keyLines = [
+                T('home.keys.move'),
+                T('home.keys.flip'),
+                T('home.keys.grab'),
+                T('home.keys.settle'),
+                T('home.keys.ads'),
+                T('home.keys.mobile'),
+            ];
+            keyLines.forEach((t, i) => {
+                drawOutlinedText(ctx, t, CANVAS_WIDTH / 2, 300 + i * 42, {
+                    size: UI_THEME.size.body, font: uiFontAuto(t, UI_THEME.size.body),
+                    color: UI_THEME.color.option, stroke: false, baseline: 'middle',
+                });
+            });
+
+            drawOutlinedText(ctx, T('home.hintSettings'), CANVAS_WIDTH / 2, 580, {
                 size: UI_THEME.size.body, font: uiFont('cn', UI_THEME.size.body),
                 color: UI_THEME.color.dim, stroke: false, baseline: 'middle',
             });
