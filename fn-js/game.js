@@ -113,11 +113,15 @@ class Game {
         this._hiScore = parseInt(UserAuth.loadKV('fn_hi', '0'), 10) || 0;   // 街机 HI-SCORE（经 UserAuth 持久化通道，账号登录后自动切云端）
         
         // 关卡进度状态
-        this.mode = 'menu';               // 'menu' | 'playing'
+        this.mode = 'home';               // 'home'（主菜单标题页）| 'menu'（关卡选择）| 'playing'
         this.levelIndex = 0;              // 当前关卡在 LEVELS 中的索引
         this.roundLabel = 'ROUND 1';      // HUD 回合标签（loadLevel 时取关卡配置 name；彩蛋关不占号）
         this.unlockedIndex = UNLOCK_ALL ? LEVELS.length - 1 : loadProgress();  // 已解锁最大索引（UNLOCK_ALL 测试开关可全解锁）
         this.menuCursor = 0;              // 菜单光标位置
+        this._homeCursor = 0;             // 主菜单光标（0 开始游戏 / 1 继续游戏 / 2 设置）
+        this._homePage = 'main';          // 主菜单页（'main' | 'settings'）
+        this._lastLevel = parseInt(UserAuth.loadKV('gameSecond_lastlevel_v1', '-1'), 10);   // 最近游玩关卡（继续游戏用）
+        if (isNaN(this._lastLevel) || this._lastLevel < 0 || this._lastLevel >= LEVELS.length) this._lastLevel = -1;
         this.testMode = false;            // 测试地图模式（沙盒：自由生成怪物/物件）
         this._testMapVisible = SHOW_TEST_MAP;   // 菜单测试地图卡片显隐（` 键可临时切换）
         this._menuPage = 0;                   // 菜单分页（0 起；光标跨页自动翻页）
@@ -144,7 +148,7 @@ class Game {
     }
     
     start() {
-        this.mode = 'menu';
+        this.mode = 'home';
         // 菜单阶段也需要键盘监听（用于选择关卡）
         if (!gameInput) {
             gameInput = new GameInput(null);
@@ -162,6 +166,9 @@ class Game {
         this.levelIndex = index;
         this.mode = 'playing';
         this.testMode = false;   // 确保离开测试地图
+        // 记录最近游玩关卡（持久化）：主菜单"继续游戏"据此回到退出时的回合
+        this._lastLevel = index;
+        UserAuth.saveKV('gameSecond_lastlevel_v1', String(index));
         const config = getLevelConfig(index);
         // ROUND 显示用关卡配置名（数据驱动）：普通关 'ROUND N' / 彩蛋 'BONUS N' / BOSS 关
         // 彩蛋关不占 ROUND 序号（levels.js 中 name 已按普通关序号编排），修复"第5关显 ROUND 6"
@@ -605,7 +612,7 @@ class Game {
     
     // ===== 暂停系统 =====
     togglePause() {
-        if (this.mode === 'menu') return;   // 菜单无暂停
+        if (this.mode === 'menu' || this.mode === 'home') return;   // 菜单无暂停
         this.paused = !this.paused;
         if (typeof Sfx !== 'undefined') Sfx.play('paused' ? 'pause' : 'resume');   // [C] 暂停/继续音
         this._pausePage = 'menu';
@@ -647,8 +654,8 @@ class Game {
             this.testMode = false;
             this._bossVictory = false;
             this.gameOver = false;
-            this.mode = 'menu';
-            this.menuCursor = 0;
+            this.mode = 'home';
+            this._homePage = 'main';
             enemies.length = 0;
             if (typeof blackHoles !== 'undefined') blackHoles.length = 0;
             if (typeof gameInput !== 'undefined' && gameInput) gameInput.enabled = true;
@@ -706,7 +713,7 @@ class Game {
         if (this.paused) return;
 
             // 菜单模式：不更新游戏逻辑
-            if (this.mode === 'menu') return;
+            if (this.mode === 'menu' || this.mode === 'home') return;
         
         // 奖励关卡模式
         if (this.bonusMode) {
@@ -723,8 +730,8 @@ class Game {
                 this._bossVictoryTimer -= dt;
                 if (this._bossVictoryTimer <= 0) {
                     this.bossMode = false;
-                    this.mode = 'menu';
-                    this.menuCursor = 0;
+                    this.mode = 'home';
+                    this._homePage = 'main';
                 }
                 return;
             }
@@ -929,7 +936,8 @@ class Game {
     
     // 全部通关 → 回到菜单
     _backToMenu() {
-        this.mode = 'menu';
+        this.mode = 'home';
+        this._homePage = 'main';
         this.gameOver = false;
         this.gameWin = false;
         this.bonusMode = false;
@@ -958,6 +966,12 @@ class Game {
         // 帧率显示（玩家画面关闭；沙盒测试常显便于调参）
         if (SHOW_FPS || this.testMode) this.drawFps();
         
+        // 主菜单（标题页）：绘制 GO PIG I + 选项框
+        if (this.mode === 'home') {
+            this._renderHome();
+            return;
+        }
+
         // 菜单模式：绘制关卡选择菜单
         if (this.mode === 'menu') {
             this._renderMenu();
@@ -1969,7 +1983,7 @@ class Game {
 
     // 重新开始（重试本关 / 快进下一关）
     restart(reason = '未知') {
-        if (this.mode === 'menu') return;
+        if (this.mode === 'menu' || this.mode === 'home') return;
         
         // 测试地图：空格重开沙盒
         if (this.testMode) {
@@ -2165,8 +2179,139 @@ class Game {
         if (typeof Sfx !== 'undefined') Sfx.play('menu');   // [C] 菜单光标音效
     }
 
+    // ============================================
+    // 主菜单（标题页：GO PIG I + 开始/继续/设置）
+    // ============================================
+    _homeItems() {
+        // 继续游戏可用性：存在最近游玩关卡 且 该关已解锁（进度被清时禁用）
+        const contOk = this._lastLevel >= 0 && this._lastLevel <= this.unlockedIndex;
+        return [
+            { key: 'home.start', act: 'start', enabled: true },
+            { key: 'home.continue', act: 'continue', enabled: contOk },
+            { key: 'home.settings', act: 'settings', enabled: true },
+        ];
+    }
+
+    _renderHome() {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.fillStyle = '#000000';   // 页面背景为黑色（定稿）
+        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+        if (this._homePage === 'settings') {
+            // 设置页：音效开关（Enter 切换 / Esc 返回）
+            const boxW = 560, boxH = 220;
+            const bx = (CANVAS_WIDTH - boxW) / 2, by = (CANVAS_HEIGHT - boxH) / 2 - 40;
+            ctx.strokeStyle = '#cfd8ea';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(bx, by, boxW, boxH);
+            drawOutlinedText(ctx, T('home.settingsTitle'), CANVAS_WIDTH / 2, by + 52, {
+                size: UI_THEME.size.panel, bold: true, font: uiFont('cn', UI_THEME.size.panel, true),
+                color: UI_THEME.color.gold, stroke: false, baseline: 'middle',
+            });
+            const soundText = (typeof AUDIO_CONFIG !== 'undefined' && AUDIO_CONFIG.enabled) ? T('sound.on') : T('sound.off');
+            const line = T('home.sound', soundText);
+            drawOutlinedText(ctx, (this._homeCursor === 0 ? '▶ ' : '') + line, CANVAS_WIDTH / 2, by + 122, {
+                size: UI_THEME.size.panel, bold: this._homeCursor === 0, font: uiFontAuto(line, UI_THEME.size.panel, this._homeCursor === 0),
+                color: this._homeCursor === 0 ? UI_THEME.color.gold : UI_THEME.color.option, stroke: false, baseline: 'middle',
+            });
+            drawOutlinedText(ctx, T('home.hintSettings'), CANVAS_WIDTH / 2, by + boxH - 30, {
+                size: UI_THEME.size.body, font: uiFont('cn', UI_THEME.size.body),
+                color: UI_THEME.color.dim, stroke: false, baseline: 'middle',
+            });
+            ctx.restore();
+            return;
+        }
+
+        // 标题（上部居中：像素金字 + 光晕，对应参考图红圈位）
+        const tGlow = 18 + Math.sin(performance.now() / 300) * 8;
+        ctx.save();
+        ctx.translate(CANVAS_WIDTH / 2, 210);
+        ctx.font = uiFont('pixel', 48);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = UI_THEME.color.gold;
+        ctx.shadowBlur = tGlow;
+        ctx.fillStyle = UI_THEME.color.gold;
+        ctx.fillText(T('home.title'), 0, 0);
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#3a2a08';
+        ctx.lineWidth = 6;
+        ctx.strokeText(T('home.title'), 0, 0);
+        ctx.fillStyle = UI_THEME.color.gold;
+        ctx.fillText(T('home.title'), 0, 0);
+        ctx.restore();
+
+        // 选项框（标题下方：白描边矩形，三行选项）
+        const items = this._homeItems();
+        const rowH = 68, boxW = 620, boxH = 40 + items.length * rowH + 10;
+        const bx = (CANVAS_WIDTH - boxW) / 2, by = 390;
+        ctx.strokeStyle = '#cfd8ea';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(bx, by, boxW, boxH);
+        for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            const sel = i === this._homeCursor;
+            const iy = by + 40 + i * rowH;
+            const text = T(it.key);
+            drawOutlinedText(ctx, (sel ? '▶ ' : '') + text, CANVAS_WIDTH / 2, iy, {
+                size: 30, bold: sel, font: uiFontAuto(text, 30, sel),
+                color: !it.enabled ? UI_THEME.color.dim : (sel ? UI_THEME.color.gold : UI_THEME.color.option),
+                stroke: false, baseline: 'middle',
+            });
+        }
+
+        // 底部操作提示
+        drawOutlinedText(ctx, T('home.hint'), CANVAS_WIDTH / 2, by + boxH + 44, {
+            size: UI_THEME.size.body, font: uiFont('cn', UI_THEME.size.body),
+            color: UI_THEME.color.dim, stroke: false, baseline: 'middle',
+        });
+        ctx.restore();
+    }
+
+    homeKeyDown(code) {
+        // 设置页：Enter 切换音效 / Esc 返回主页
+        if (this._homePage === 'settings') {
+            if (code === 'Escape') { this._homePage = 'main'; return; }
+            if (code === 'Enter' || code === 'Space') {
+                if (typeof AUDIO_CONFIG !== 'undefined') AUDIO_CONFIG.enabled = !AUDIO_CONFIG.enabled;
+            }
+            return;
+        }
+        const avail = this._homeItems().map(it => it.enabled);
+        const step = (dir) => {
+            for (let i = 0; i < avail.length; i++) {
+                this._homeCursor = (this._homeCursor + dir + avail.length) % avail.length;
+                if (avail[this._homeCursor]) return;
+            }
+        };
+        switch (code) {
+            case 'ArrowUp': case 'KeyW': step(-1); break;
+            case 'ArrowDown': case 'KeyS': step(1); break;
+            case 'Enter': case 'Space': this._homeConfirm(); break;
+        }
+    }
+
+    _homeConfirm() {
+        const items = this._homeItems();
+        const cur = items[this._homeCursor];
+        if (!cur || !cur.enabled) return;
+        if (cur.act === 'start') {
+            // 开始游戏 → 关卡选择（光标落在最近游玩的关卡）
+            this.mode = 'menu';
+            this._homePage = 'main';
+            this.menuCursor = (this._lastLevel >= 0 && this._lastLevel <= this.unlockedIndex) ? this._lastLevel : 0;
+        } else if (cur.act === 'continue') {
+            // 继续游戏 → 直接进入上次退出时的回合
+            this.loadLevel(this._lastLevel);
+        } else {
+            this._homePage = 'settings';
+        }
+    }
+
     // 菜单按键处理（导航自动跳过隐藏卡片）
     menuKeyDown(code) {
+        if (code === 'Escape') { this.mode = 'home'; this._homePage = 'main'; return; }   // 关卡选择 → 返回标题页
         const cols = 4;
         switch (code) {
             case 'ArrowLeft': case 'KeyA':

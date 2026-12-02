@@ -88,6 +88,11 @@ class GameInput extends InputHandler {
     }
     
     onKeyDown(code) {
+        // 主菜单（标题页）：转发给 game 处理导航
+        if (game && game.mode === 'home') {
+            game.homeKeyDown(code);
+            return;
+        }
         // 菜单模式：转发给 game 处理关卡选择
         if (game && game.mode === 'menu') {
             game.menuKeyDown(code);
