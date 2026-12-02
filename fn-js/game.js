@@ -2242,13 +2242,10 @@ class Game {
         ctx.fillText(T('home.title'), 0, 0);
         ctx.restore();
 
-        // 选项框（标题下方：白描边矩形，三行选项）
+        // 选项区（标题下方：三行选项，无边框——bx/by 仅作行定位基准）
         const items = this._homeItems();
         const rowH = 68, boxW = 620, boxH = 40 + items.length * rowH + 10;
         const bx = (CANVAS_WIDTH - boxW) / 2, by = 390;
-        ctx.strokeStyle = '#cfd8ea';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(bx, by, boxW, boxH);
         for (let i = 0; i < items.length; i++) {
             const it = items[i];
             const sel = i === this._homeCursor;
