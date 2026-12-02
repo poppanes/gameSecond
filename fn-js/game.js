@@ -2198,40 +2198,51 @@ class Game {
         ctx.fillStyle = '#000000';   // 页面背景为黑色（定稿）
         ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-        if (this._homePage === 'settings') {
-            // 设置页：音效开关 + 全量按键操作说明
-            drawOutlinedText(ctx, T('home.settingsTitle'), CANVAS_WIDTH / 2, 90, {
+        if (this._homePage === 'settings' || this._homePage === 'keys') {
+            if (this._homePage === 'keys') {
+                // 操作说明子页：全量按键列表（Esc/Enter 返回设置）
+                drawOutlinedText(ctx, T('home.keysTitle'), CANVAS_WIDTH / 2, 110, {
+                    size: UI_THEME.size.panel, bold: true, font: uiFont('cn', UI_THEME.size.panel, true),
+                    color: UI_THEME.color.blue, stroke: false, baseline: 'middle',
+                });
+                const keyLines = [
+                    T('home.keys.move'),
+                    T('home.keys.flip'),
+                    T('home.keys.grab'),
+                    T('home.keys.settle'),
+                    T('home.keys.ads'),
+                    T('home.keys.mobile'),
+                ];
+                keyLines.forEach((t, i) => {
+                    drawOutlinedText(ctx, t, CANVAS_WIDTH / 2, 180 + i * 46, {
+                        size: UI_THEME.size.body, font: uiFontAuto(t, UI_THEME.size.body),
+                        color: UI_THEME.color.option, stroke: false, baseline: 'middle',
+                    });
+                });
+                drawOutlinedText(ctx, T('home.hintBack'), CANVAS_WIDTH / 2, 560, {
+                    size: UI_THEME.size.body, font: uiFont('cn', UI_THEME.size.body),
+                    color: UI_THEME.color.dim, stroke: false, baseline: 'middle',
+                });
+                ctx.restore();
+                return;
+            }
+            // 设置页：音效 / 操作说明 两项
+            drawOutlinedText(ctx, T('home.settingsTitle'), CANVAS_WIDTH / 2, 150, {
                 size: UI_THEME.size.panel, bold: true, font: uiFont('cn', UI_THEME.size.panel, true),
                 color: UI_THEME.color.gold, stroke: false, baseline: 'middle',
             });
             const soundText = (typeof AUDIO_CONFIG !== 'undefined' && AUDIO_CONFIG.enabled) ? T('sound.on') : T('sound.off');
-            const line = T('home.sound', soundText);
-            drawOutlinedText(ctx, (this._homeCursor === 0 ? '▶ ' : '') + line, CANVAS_WIDTH / 2, 165, {
-                size: UI_THEME.size.panel, bold: this._homeCursor === 0, font: uiFontAuto(line, UI_THEME.size.panel, this._homeCursor === 0),
-                color: this._homeCursor === 0 ? UI_THEME.color.gold : UI_THEME.color.option, stroke: false, baseline: 'middle',
-            });
-
-            // 按键操作说明（玩家向全量：移动/翻转/拾取投掷/结算/广告；测试沙盒键见沙盒内帮助）
-            drawOutlinedText(ctx, T('home.keysTitle'), CANVAS_WIDTH / 2, 245, {
-                size: UI_THEME.size.body, bold: true, font: uiFont('cn', UI_THEME.size.body, true),
-                color: UI_THEME.color.blue, stroke: false, baseline: 'middle',
-            });
-            const keyLines = [
-                T('home.keys.move'),
-                T('home.keys.flip'),
-                T('home.keys.grab'),
-                T('home.keys.settle'),
-                T('home.keys.ads'),
-                T('home.keys.mobile'),
+            const rows = [
+                { text: T('home.sound', soundText), sel: this._homeCursor === 0 },
+                { text: T('home.keysEntry'), sel: this._homeCursor === 1 },
             ];
-            keyLines.forEach((t, i) => {
-                drawOutlinedText(ctx, t, CANVAS_WIDTH / 2, 300 + i * 42, {
-                    size: UI_THEME.size.body, font: uiFontAuto(t, UI_THEME.size.body),
-                    color: UI_THEME.color.option, stroke: false, baseline: 'middle',
+            rows.forEach((r, i) => {
+                drawOutlinedText(ctx, (r.sel ? '▶ ' : '') + r.text, CANVAS_WIDTH / 2, 250 + i * 84, {
+                    size: UI_THEME.size.panel, bold: r.sel, font: uiFontAuto(r.text, UI_THEME.size.panel, r.sel),
+                    color: r.sel ? UI_THEME.color.gold : UI_THEME.color.option, stroke: false, baseline: 'middle',
                 });
             });
-
-            drawOutlinedText(ctx, T('home.hintSettings'), CANVAS_WIDTH / 2, 580, {
+            drawOutlinedText(ctx, T('home.hintSettings'), CANVAS_WIDTH / 2, 500, {
                 size: UI_THEME.size.body, font: uiFont('cn', UI_THEME.size.body),
                 color: UI_THEME.color.dim, stroke: false, baseline: 'middle',
             });
@@ -2283,11 +2294,22 @@ class Game {
     }
 
     homeKeyDown(code) {
-        // 设置页：Enter 切换音效 / Esc 返回主页
+        // 操作说明子页：任意确认/返回键 → 回设置页
+        if (this._homePage === 'keys') {
+            if (code === 'Escape' || code === 'Enter' || code === 'Space') this._homePage = 'settings';
+            return;
+        }
+        // 设置页：↑↓ 两项选择 / Enter 确认（音效切换·打开操作说明）/ Esc 返回标题页
         if (this._homePage === 'settings') {
-            if (code === 'Escape') { this._homePage = 'main'; return; }
-            if (code === 'Enter' || code === 'Space') {
-                if (typeof AUDIO_CONFIG !== 'undefined') AUDIO_CONFIG.enabled = !AUDIO_CONFIG.enabled;
+            if (code === 'Escape') { this._homeCloseSettings(); return; }
+            if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'KeyW' || code === 'KeyS') {
+                this._homeCursor = (this._homeCursor + 1) % 2;
+            } else if (code === 'Enter' || code === 'Space') {
+                if (this._homeCursor === 0) {
+                    if (typeof AUDIO_CONFIG !== 'undefined') AUDIO_CONFIG.enabled = !AUDIO_CONFIG.enabled;
+                } else {
+                    this._homePage = 'keys';
+                }
             }
             return;
         }
@@ -2318,8 +2340,15 @@ class Game {
             // 继续游戏 → 直接进入上次退出时的回合
             this.loadLevel(this._lastLevel);
         } else {
+            this._homeCursor = 0;             // 设置页光标复位（0 音效 / 1 操作说明）
             this._homePage = 'settings';
         }
+    }
+
+    // 关闭设置返回主菜单项：光标复位到"设置"条目
+    _homeCloseSettings() {
+        this._homePage = 'main';
+        this._homeCursor = 2;
     }
 
     // 菜单按键处理（导航自动跳过隐藏卡片）
