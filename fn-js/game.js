@@ -2274,20 +2274,26 @@ class Game {
         const rowH = 68, boxW = 620, boxH = 40 + items.length * rowH + 10;
         const bx = (CANVAS_WIDTH - boxW) / 2, by = 390;
         const blinkOn = Math.sin(performance.now() / 180) > -0.3;   // ▶ 闪烁（与关卡选择同款节奏）
-        const textX = CANVAS_WIDTH / 2 - 60;   // 三行文字统一左对齐基准（= 未选中 4 字行现有左缘，块体位置不变）
+        const textX = CANVAS_WIDTH / 2 - 60;   // 未选中行左对齐基准（块体位置不变）
         for (let i = 0; i < items.length; i++) {
             const it = items[i];
             const sel = i === this._homeCursor;
             const iy = by + 40 + i * rowH;
             const text = T(it.key);
+            const font = uiFontAuto(text, 30, sel);
+            // 选中行：文字"后退"到闪烁箭头右侧（需求保留）；未选中行统一左对齐基准
+            ctx.save();
+            ctx.font = font;
+            const pw = sel ? ctx.measureText('▶ ').width : 0;
+            ctx.restore();
             if (sel && blinkOn) {
-                drawOutlinedText(ctx, '▶', textX - 46, iy, {
-                    size: 30, font: uiFont('cn', 30), color: UI_THEME.color.gold,
+                drawOutlinedText(ctx, '▶', textX, iy, {
+                    size: 30, font, color: UI_THEME.color.gold,
                     stroke: false, align: 'left', baseline: 'middle',
                 });
             }
-            drawOutlinedText(ctx, text, textX, iy, {
-                size: 30, bold: sel, font: uiFontAuto(text, 30, sel),
+            drawOutlinedText(ctx, text, textX + pw, iy, {
+                size: 30, bold: sel, font,
                 color: !it.enabled ? UI_THEME.color.dim : (sel ? UI_THEME.color.gold : UI_THEME.color.option),
                 stroke: false, align: 'left', baseline: 'middle',
             });
