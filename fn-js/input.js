@@ -98,9 +98,9 @@ class GameInput extends InputHandler {
             game.menuKeyDown(code);
             return;
         }
-        // 暂停：P 键切换（游玩模式）；测试模式 P 归碰撞盒开关（走 testKeys，不触发暂停）
+        // 暂停：Esc 键切换（游玩模式）；测试模式 P 归碰撞盒开关（走 testKeys，不触发暂停）
         if (game && game.mode !== 'menu' && !game.testMode) {
-            if (code === 'KeyP') { game.togglePause(); return; }
+            if (code === 'Escape') { game.togglePause(); return; }
             if (game.paused) {
                 if (game.pauseKeyDown(code)) return;
             }

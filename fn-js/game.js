@@ -621,6 +621,7 @@ class Game {
 
     // 暂停面板按键（上下选择 / Enter 或空格确认 / Esc 设置页返回）
     pauseKeyDown(code) {
+        if (this._pausePage === 'menu' && code === 'Escape') { this.paused = false; return true; }   // Esc 恢复游戏（与开关键一致）
         if (this._pausePage === 'settings') {
             if (code === 'Escape' || code === 'Backspace') { this._pausePage = 'menu'; this._pauseCursor = 2; return true; }
         }
