@@ -2269,19 +2269,26 @@ class Game {
         ctx.fillText(T('home.title'), 0, 0);
         ctx.restore();
 
-        // 选项区（标题下方：三行选项，无边框——bx/by 仅作行定位基准）
+        // 选项区（标题下方：三行选项统一左对齐，选中标记 ▶ 固定在文字左侧一列）
         const items = this._homeItems();
         const rowH = 68, boxW = 620, boxH = 40 + items.length * rowH + 10;
         const bx = (CANVAS_WIDTH - boxW) / 2, by = 390;
+        const textX = bx + 130;   // 三行文字的统一左对齐基准（▶ 标记位在其左侧一列）
         for (let i = 0; i < items.length; i++) {
             const it = items[i];
             const sel = i === this._homeCursor;
             const iy = by + 40 + i * rowH;
             const text = T(it.key);
-            drawOutlinedText(ctx, (sel ? '▶ ' : '') + text, CANVAS_WIDTH / 2, iy, {
+            if (sel) {
+                drawOutlinedText(ctx, '▶', textX - 58, iy, {
+                    size: 30, font: uiFont('cn', 30), color: UI_THEME.color.gold,
+                    stroke: false, align: 'left', baseline: 'middle',
+                });
+            }
+            drawOutlinedText(ctx, text, textX, iy, {
                 size: 30, bold: sel, font: uiFontAuto(text, 30, sel),
                 color: !it.enabled ? UI_THEME.color.dim : (sel ? UI_THEME.color.gold : UI_THEME.color.option),
-                stroke: false, baseline: 'middle',
+                stroke: false, align: 'left', baseline: 'middle',
             });
         }
 
