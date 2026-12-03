@@ -97,7 +97,7 @@ const UI_STRINGS = {
         'home.title':      'GO PIG I',
         'home.start':      '开始游戏',
         'home.continue':   '继续游戏',
-        'home.settings':   '设置',
+        'home.settings':   '设 置',
         'home.settingsTitle': '设 置',
         'home.sound':      '音效：%s',
         'home.hint':       '[↑↓] 选择   [Enter] 确认',
