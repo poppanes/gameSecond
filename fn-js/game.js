@@ -2250,23 +2250,43 @@ class Game {
             return;
         }
 
-        // 标题（上部居中：像素金字 + 光晕，对应参考图红圈位）
-        const tGlow = 18 + Math.sin(performance.now() / 300) * 8;
+        // 标题（★ GO PIG I ★ 霓虹往返滚动：红圈范围内弹球式往返，三层光晕 + 灯管闪烁）
+        // 滚动范围（红圈标定，画布坐标）：x[227..810]
+        const title = T('home.title');
+        const star = '★';
+        const t = performance.now();
         ctx.save();
-        ctx.translate(CANVAS_WIDTH / 2, 210);
         ctx.font = uiFont('pixel', 48);
-        ctx.textAlign = 'center';
+        const tw = ctx.measureText(title).width;
+        ctx.font = uiFont('cn', 40);
+        const sw = ctx.measureText(star).width;
+        const gap = 36;                                                       // 星星与名称间距
+        const trackW = sw + gap + tw + gap + sw;
+        const bandL = 227, bandR = 810, period = 6000;                        // 红圈范围 / 往返周期
+        const travel = Math.max(0, bandR - bandL - trackW);
+        const tri = Math.abs(((t % period) / period) * 2 - 1);                // 0→1→0 三角波（弹球式往返）
+        const x0 = bandL + tri * travel;                                      // 轨道左缘
+        const midY = 210;
+        const flicker = 0.86 + 0.14 * Math.sin(t / 90) * Math.sin(t / 23);    // 灯管轻微闪烁
+        ctx.globalAlpha = flicker;
+        ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.shadowColor = UI_THEME.color.gold;
-        ctx.shadowBlur = tGlow;
-        ctx.fillStyle = UI_THEME.color.gold;
-        ctx.fillText(T('home.title'), 0, 0);
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = '#3a2a08';
-        ctx.lineWidth = 6;
-        ctx.strokeText(T('home.title'), 0, 0);
-        ctx.fillStyle = UI_THEME.color.gold;
-        ctx.fillText(T('home.title'), 0, 0);
+        const drawSeg = (txt, x, f) => {
+            ctx.font = f;
+            ctx.shadowColor = UI_THEME.color.gold;
+            ctx.shadowBlur = 34;                                              // 远场环境光
+            ctx.fillStyle = 'rgba(255, 200, 40, 0.35)';
+            ctx.fillText(txt, x, midY);
+            ctx.shadowBlur = 18;                                              // 中层光晕
+            ctx.fillStyle = 'rgba(255, 215, 0, 0.75)';
+            ctx.fillText(txt, x, midY);
+            ctx.shadowBlur = 6;                                               // 内芯亮字
+            ctx.fillStyle = '#ffe98a';
+            ctx.fillText(txt, x, midY);
+        };
+        drawSeg(star, x0, uiFont('cn', 40));
+        drawSeg(title, x0 + sw + gap, uiFont('pixel', 48));
+        drawSeg(star, x0 + sw + gap + tw + gap, uiFont('cn', 40));
         ctx.restore();
 
         // 选项区（标题下方：三行选项，无边框——bx/by 仅作行定位基准）
