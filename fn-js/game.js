@@ -2267,7 +2267,7 @@ class Game {
         const travel = Math.max(0, bandR - bandL - trackW);
         const tri = Math.abs(((t % period) / period) * 2 - 1);                // 0→1→0 三角波（弹球式往返）
         const x0 = bandL + tri * travel;                                      // 轨道左缘
-        const midY = 210;
+        const midY = 245;                                                     // 标题垂直居中（内容块整体下移平衡布局）
         const flicker = 0.86 + 0.14 * Math.sin(t / 90) * Math.sin(t / 23);    // 灯管轻微闪烁
         ctx.globalAlpha = flicker;
         ctx.textAlign = 'left';
@@ -2293,7 +2293,7 @@ class Game {
         // 选项区（标题下方：三行选项，无边框——bx/by 仅作行定位基准）
         const items = this._homeItems();
         const rowH = 68, boxW = 620, boxH = 40 + items.length * rowH + 10;
-        const bx = (CANVAS_WIDTH - boxW) / 2, by = 390;
+        const bx = (CANVAS_WIDTH - boxW) / 2, by = 425;   // 选项区随标题下移，整体在画布内垂直居中
         const blinkOn = Math.sin(performance.now() / 180) > -0.3;   // ▶ 闪烁（与关卡选择同款节奏）
         const textX = CANVAS_WIDTH / 2 - 60;   // 未选中行左对齐基准（块体位置不变）
         for (let i = 0; i < items.length; i++) {
