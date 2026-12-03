@@ -2273,35 +2273,31 @@ class Game {
         const items = this._homeItems();
         const rowH = 68, boxW = 620, boxH = 40 + items.length * rowH + 10;
         const bx = (CANVAS_WIDTH - boxW) / 2, by = 390;
-        const blinkOn = Math.sin(performance.now() / 180) > -0.3;   // ▶ 光标闪烁（与关卡选择同款节奏）
+        const blinkOn = Math.sin(performance.now() / 180) > -0.3;   // ▶ 闪烁（与关卡选择同款节奏）
         for (let i = 0; i < items.length; i++) {
             const it = items[i];
             const sel = i === this._homeCursor;
             const iy = by + 40 + i * rowH;
             const text = T(it.key);
-            if (sel) {
-                // 文本保持居中不动，▶ 在其左侧独立闪烁（避免行宽变化导致文字抖动）
-                ctx.save();
-                ctx.font = uiFontAuto(text, 30, true);
-                const tw = ctx.measureText(text).width;
-                ctx.restore();
-                if (blinkOn) {
-                    drawOutlinedText(ctx, '▶', CANVAS_WIDTH / 2 - tw / 2 - 46, iy, {
-                        size: 30, font: uiFont('cn', 30), color: UI_THEME.color.gold,
-                        stroke: false, align: 'left', baseline: 'middle',
-                    });
-                }
-                drawOutlinedText(ctx, text, CANVAS_WIDTH / 2, iy, {
-                    size: 30, bold: true, font: uiFontAuto(text, 30, true),
-                    color: UI_THEME.color.gold, stroke: false, baseline: 'middle',
-                });
-            } else {
-                drawOutlinedText(ctx, text, CANVAS_WIDTH / 2, iy, {
-                    size: 30, font: uiFontAuto(text, 30),
-                    color: !it.enabled ? UI_THEME.color.dim : UI_THEME.color.option,
-                    stroke: false, baseline: 'middle',
+            const font = uiFontAuto(text, 30, sel);
+            // 选中行：'▶ '前缀占位常驻 → 文字随之前退（"后退"效果）；▶ 本体单独闪烁，文字位置不随闪烁抖动
+            ctx.save();
+            ctx.font = font;
+            const tw = ctx.measureText(text).width;
+            const pw = sel ? ctx.measureText('▶ ').width : 0;
+            ctx.restore();
+            const lx = CANVAS_WIDTH / 2 - (pw + tw) / 2;   // 行内容（含前缀）左缘
+            if (sel && blinkOn) {
+                drawOutlinedText(ctx, '▶', lx, iy, {
+                    size: 30, font, color: UI_THEME.color.gold,
+                    stroke: false, align: 'left', baseline: 'middle',
                 });
             }
+            drawOutlinedText(ctx, text, lx + pw, iy, {
+                size: 30, bold: sel, font,
+                color: !it.enabled ? UI_THEME.color.dim : (sel ? UI_THEME.color.gold : UI_THEME.color.option),
+                stroke: false, align: 'left', baseline: 'middle',
+            });
         }
 
         // 底部操作提示
