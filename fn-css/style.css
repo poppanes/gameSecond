@@ -23,14 +23,26 @@ body {
     padding: 24px 20px;
     min-height: 100vh;
     box-sizing: border-box;
-    background:
-        radial-gradient(ellipse at 50% 0%, var(--shell-bg-1) 0%, var(--shell-bg-0) 70%),
-        var(--shell-bg-0);
+    background: url('../fn-image/home/page-bg.png') center / cover no-repeat, var(--shell-bg-0);
+    display: flex;
+    justify-content: center;
+    position: relative;
+}
+
+/* 暗色渐晕：压住背景亮度，保证街机屏幕可读（画布覆盖中央，环带露出霓虹网格背景） */
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(5, 5, 13, 0.45) 0%, rgba(5, 5, 13, 0.72) 100%);
+    pointer-events: none;
+    z-index: 0;
 }
 
 /* ---- 街机机框 ---- */
 .crt-wrap {
     position: relative;
+    z-index: 1;             /* 机框与画布在渐晕层之上 */
     width: fit-content;
     margin: 100px auto 0;   /* 整体下移 100px：画布+机框+CRT 覆盖层同步移动，保持严格对齐 */
     padding: 14px;
