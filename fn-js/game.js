@@ -2303,17 +2303,26 @@ class Game {
     }
 
     homeKeyDown(code) {
-        // 操作说明子页：任意确认/返回键 → 回设置页
+        // 操作说明子页：任意确认/返回键 → 回设置页（下行返回音）
         if (this._homePage === 'keys') {
-            if (code === 'Escape' || code === 'Enter' || code === 'Space') this._homePage = 'settings';
+            if (code === 'Escape' || code === 'Enter' || code === 'Space') {
+                if (typeof Sfx !== 'undefined') Sfx.play('flipBack');
+                this._homePage = 'settings';
+            }
             return;
         }
         // 设置页：↑↓ 两项选择 / Enter 确认（音效切换·打开操作说明）/ Esc 返回标题页
         if (this._homePage === 'settings') {
-            if (code === 'Escape') { this._homeCloseSettings(); return; }
+            if (code === 'Escape') {
+                if (typeof Sfx !== 'undefined') Sfx.play('flipBack');
+                this._homeCloseSettings();
+                return;
+            }
             if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'KeyW' || code === 'KeyS') {
                 this._homeCursor = (this._homeCursor + 1) % 2;
+                if (typeof Sfx !== 'undefined') Sfx.play('menu');
             } else if (code === 'Enter' || code === 'Space') {
+                if (typeof Sfx !== 'undefined') Sfx.play('confirm');
                 if (this._homeCursor === 0) {
                     if (typeof AUDIO_CONFIG !== 'undefined') AUDIO_CONFIG.enabled = !AUDIO_CONFIG.enabled;
                 } else {
@@ -2326,7 +2335,10 @@ class Game {
         const step = (dir) => {
             for (let i = 0; i < avail.length; i++) {
                 this._homeCursor = (this._homeCursor + dir + avail.length) % avail.length;
-                if (avail[this._homeCursor]) return;
+                if (avail[this._homeCursor]) {
+                    if (typeof Sfx !== 'undefined') Sfx.play('menu');   // [C] 光标移动：电玩短哔
+                    return;
+                }
             }
         };
         switch (code) {
@@ -2340,6 +2352,7 @@ class Game {
         const items = this._homeItems();
         const cur = items[this._homeCursor];
         if (!cur || !cur.enabled) return;
+        if (typeof Sfx !== 'undefined') Sfx.play('confirm');   // [C] 确认：电玩上扬音
         if (cur.act === 'start') {
             // 开始游戏 → 关卡选择（光标落在最近游玩的关卡）
             this.mode = 'menu';
