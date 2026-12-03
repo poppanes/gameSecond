@@ -2375,10 +2375,11 @@ class Game {
         if (!cur || !cur.enabled) return;
         if (typeof Sfx !== 'undefined') Sfx.play('confirm');   // [C] 确认：电玩上扬音
         if (cur.act === 'start') {
-            // 开始游戏 → 关卡选择（光标落在最近游玩的关卡）
+            // 开始游戏 → 关卡选择（光标落在最近游玩的关卡，并翻到其所在页——否则光标卡不在显示页，整页无选中框）
             this.mode = 'menu';
             this._homePage = 'main';
             this.menuCursor = (this._lastLevel >= 0 && this._lastLevel <= this.unlockedIndex) ? this._lastLevel : 0;
+            this._menuPage = Math.floor(this.menuCursor / MENU_PER_PAGE);
         } else if (cur.act === 'continue') {
             // 继续游戏 → 直接进入上次退出时的回合
             this.loadLevel(this._lastLevel);
