@@ -2250,28 +2250,23 @@ class Game {
             return;
         }
 
-        // 标题（霓虹灯跑马灯：横向滚动 + 三层光晕 + 灯管轻微闪烁）
-        const title = T('home.title');
-        const t = performance.now();
+        // 标题（上部居中：像素金字 + 光晕，对应参考图红圈位）
+        const tGlow = 18 + Math.sin(performance.now() / 300) * 8;
         ctx.save();
+        ctx.translate(CANVAS_WIDTH / 2, 210);
         ctx.font = uiFont('pixel', 48);
-        ctx.textAlign = 'left';
+        ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const tw = ctx.measureText(title).width;
-        const period = 7000;                                              // 滚动周期：完整走一遍屏幕（右入左出）
-        const scrollX = CANVAS_WIDTH + 30 - ((t % period) / period) * (CANVAS_WIDTH + tw + 60);
-        const flicker = 0.86 + 0.14 * Math.sin(t / 90) * Math.sin(t / 23);   // 灯管轻微闪烁（双正弦不规则抖动）
-        ctx.globalAlpha = flicker;
         ctx.shadowColor = UI_THEME.color.gold;
-        ctx.shadowBlur = 34;                                              // 远场环境光
-        ctx.fillStyle = 'rgba(255, 200, 40, 0.35)';
-        ctx.fillText(title, scrollX, 210);
-        ctx.shadowBlur = 18;                                              // 中层光晕
-        ctx.fillStyle = 'rgba(255, 215, 0, 0.75)';
-        ctx.fillText(title, scrollX, 210);
-        ctx.shadowBlur = 6;                                               // 内芯亮字
-        ctx.fillStyle = '#ffe98a';
-        ctx.fillText(title, scrollX, 210);
+        ctx.shadowBlur = tGlow;
+        ctx.fillStyle = UI_THEME.color.gold;
+        ctx.fillText(T('home.title'), 0, 0);
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#3a2a08';
+        ctx.lineWidth = 6;
+        ctx.strokeText(T('home.title'), 0, 0);
+        ctx.fillStyle = UI_THEME.color.gold;
+        ctx.fillText(T('home.title'), 0, 0);
         ctx.restore();
 
         // 选项区（标题下方：三行选项，无边框——bx/by 仅作行定位基准）
