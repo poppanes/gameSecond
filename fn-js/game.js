@@ -2299,11 +2299,6 @@ class Game {
             });
         }
 
-        // 底部操作提示
-        drawOutlinedText(ctx, T('home.hint'), CANVAS_WIDTH / 2, by + boxH + 44, {
-            size: UI_THEME.size.body, font: uiFont('cn', UI_THEME.size.body),
-            color: UI_THEME.color.dim, stroke: false, baseline: 'middle',
-        });
         ctx.restore();
     }
 
