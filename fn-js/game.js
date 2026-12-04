@@ -936,8 +936,8 @@ class Game {
     }
     
     // 全部通关 → 回到菜单
-    _backToMenu() {
-        this.mode = 'home';
+    _backToMenu(dest = 'home') {
+        this.mode = dest;             // 'home'（标题页）| 'menu'（选关界面）
         this._homePage = 'main';
         this.gameOver = false;
         this.gameWin = false;
@@ -1254,15 +1254,14 @@ class Game {
         ctx.fillStyle = `rgba(0, 0, 0, ${UI_THEME.overlay.mid})`;
         ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-        // Game Over 标题：砸落动画（震感更强：落下 + 微弹）
+        // Game Over 标题：砸落动画（震感更强：落下 + 微弹）——保留在方框外
         const ease = this._overlayEase();
-        const dropY = (1 - ease) * -140;
         const scale = 1 + (1 - ease) * 1.8;
         const shakeX = ease >= 1 ? Math.sin(performance.now() / 40) * 2 : 0;   // 落定后微颤
-        const fade = ease > 0.6 ? (ease - 0.6) / 0.4 : 0;                     // 提示渐显
-        const blink = 0.5 + 0.5 * Math.sin(Date.now() / 400);                 // CTA 闪烁
+        const fade = ease > 0.6 ? (ease - 0.6) / 0.4 : 0;                     // 内容渐显
+        const blink = 0.5 + 0.5 * Math.sin(Date.now() / 400);                 // 主推项闪烁
         ctx.save();
-        ctx.translate(CANVAS_WIDTH / 2 + shakeX, CANVAS_HEIGHT / 2 - 40);
+        ctx.translate(CANVAS_WIDTH / 2 + shakeX, CANVAS_HEIGHT / 2 - 60);
         ctx.scale(scale, scale);
         ctx.globalAlpha = ease;
         ctx.font = uiFont('pixel', UI_THEME.size.title);
@@ -1275,33 +1274,60 @@ class Game {
         ctx.fillText(T('over.title'), 0, 0);
         ctx.restore();
 
-        // 失败原因（按死因区分文案：超时 / 被怪击败）
-        const causeText = T(this._gameOverCause === 'defeated' ? 'over.cause.defeated' : 'over.cause.timeout');
-        drawOutlinedText(ctx, causeText, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 25, {
-            size: UI_THEME.size.hint, font: uiFontAuto(causeText, UI_THEME.size.hint), baseline: 'middle',
-            color: UI_THEME.color.white, strokeColor: 'rgba(0,0,0,0.5)', strokeWidth: 3, alpha: fade,
-        });
+        // 电玩方框：全部内容收纳其中（顶部广告复活 → 得分明细 → 操作提示）
+        const boxW = 520, boxH = 300;
+        const bx = (CANVAS_WIDTH - boxW) / 2, by = CANVAS_HEIGHT / 2 + 10;
+        ctx.fillStyle = UI_THEME.color.panelBg;
+        ctx.strokeStyle = UI_THEME.color.panelLine;
+        ctx.lineWidth = 4;
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.strokeRect(bx, by, boxW, boxH);
 
-        // 得分回顾（钱包实时值；空格重试将回滚本关得分）
-        const scoreLine = T('over.scoreLine', this.score - this._roundScoreBase, this.score);
-        drawOutlinedText(ctx, scoreLine, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 50, {
-            size: UI_THEME.size.body, font: uiFontAuto(scoreLine, UI_THEME.size.body), baseline: 'middle',
-            color: UI_THEME.color.gold, stroke: false,
-        });
-
-        // 重试提示（闪烁效果）
-        drawOutlinedText(ctx, T('over.retry'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 75, {
-            size: UI_THEME.size.sub, font: uiFont('cn', UI_THEME.size.sub), baseline: 'middle',
-            color: `rgba(255, 255, 100, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
-        });
-
-        // 看广告复活提示（激励视频就绪才显示，金色闪烁；未就绪时不画饼）
-        if (typeof AdManager !== 'undefined' && AdManager.isReady('rewarded')) {
-            drawOutlinedText(ctx, T('over.adRevive'), CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 108, {
-                size: 18, font: uiFont('cn', 18), baseline: 'middle',
-                color: `rgba(255, 215, 0, ${blink})`, strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2,
+        // 顶部：看广告复活（鼠标可点 TouchUI 按钮 + R 键；未就绪不显示）
+        const adReady = typeof AdManager !== 'undefined' && AdManager.isReady('rewarded');
+        if (adReady) {
+            TouchUI.button(ctx, {
+                x: bx + 20, y: by + 22, w: boxW - 40, h: 46,
+                label: T('over.adRevive'), kind: 'primary',
+                onTap: () => this.requestAdRevive(),
             });
         }
+
+        // 得分明细（本关得分 / 累计总分钱包）
+        const scoreLines = [
+            { text: T('over.scoreRound', this.score - this._roundScoreBase), color: UI_THEME.color.option },
+            { text: T('over.scoreTotal', this.score), color: UI_THEME.color.gold },
+        ];
+        const scoreY0 = adReady ? by + 96 : by + 44;
+        scoreLines.forEach((r, i) => {
+            drawOutlinedText(ctx, r.text, CANVAS_WIDTH / 2, scoreY0 + i * 44, {
+                size: UI_THEME.size.body, font: uiFontAuto(r.text, UI_THEME.size.body), baseline: 'middle',
+                color: r.color, stroke: false, alpha: fade,
+            });
+        });
+
+        // 分隔线
+        const divY = scoreY0 + 96;
+        ctx.strokeStyle = 'rgba(207, 216, 234, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(bx + 40, divY);
+        ctx.lineTo(bx + boxW - 40, divY);
+        ctx.stroke();
+
+        // 操作提示（用户选择按键：空格重新开始 / Esc 返回选关界面）
+        const hintLines = [
+            { text: T('over.retry'), hot: true },    // 空格：主推（闪烁）
+            { text: T('over.hintEsc'), hot: false },
+        ];
+        const hintY0 = divY + 34;
+        hintLines.forEach((r, i) => {
+            drawOutlinedText(ctx, r.text, CANVAS_WIDTH / 2, hintY0 + i * 44, {
+                size: UI_THEME.size.sub, font: uiFont('cn', UI_THEME.size.sub), baseline: 'middle',
+                color: r.hot ? `rgba(255, 255, 100, ${blink})` : UI_THEME.color.option,
+                strokeColor: 'rgba(0,0,0,0.4)', strokeWidth: 2, alpha: fade,
+            });
+        });
 
         ctx.restore();
     }

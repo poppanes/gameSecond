@@ -128,7 +128,8 @@ class GameInput extends InputHandler {
             } else if (code === 'Enter') {
                 game.confirmSettle();   // 通关画面/彩蛋结算：确认进入下一关（与空格/点击同效）
             } else if (code === 'Escape') {
-                game._backToMenu();     // 通关画面：返回主界面（本关已结算，钱包/评级/解锁全保留）
+                if (game.gameOver) { game.score = game._roundScoreBase; game._saveScore(); }   // 游戏结束弃局：与重试同口径，本关得分作废
+                game._backToMenu(game.gameOver ? 'menu' : 'home');   // 游戏结束 → 返回选关界面；通关画面 → 返回标题页
             } else if (code === 'KeyR') {
                 game.requestAdRevive();
             } else if (code === 'KeyD') {
