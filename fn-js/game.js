@@ -1261,7 +1261,7 @@ class Game {
         const fade = ease > 0.6 ? (ease - 0.6) / 0.4 : 0;                     // 内容渐显
         const blink = 0.5 + 0.5 * Math.sin(Date.now() / 400);                 // 主推项闪烁
         ctx.save();
-        ctx.translate(CANVAS_WIDTH / 2 + shakeX, CANVAS_HEIGHT / 2 - 60);
+        ctx.translate(CANVAS_WIDTH / 2 + shakeX, CANVAS_HEIGHT / 2 - 150);
         ctx.scale(scale, scale);
         ctx.globalAlpha = ease;
         ctx.font = uiFont('pixel', UI_THEME.size.title);
@@ -1276,7 +1276,7 @@ class Game {
 
         // 电玩方框：全部内容收纳其中（顶部广告复活 → 得分明细 → 操作提示）
         const boxW = 520, boxH = 300;
-        const bx = (CANVAS_WIDTH - boxW) / 2, by = CANVAS_HEIGHT / 2 + 10;
+        const bx = (CANVAS_WIDTH - boxW) / 2, by = CANVAS_HEIGHT / 2 - 80;
         ctx.fillStyle = UI_THEME.color.panelBg;
         ctx.strokeStyle = UI_THEME.color.panelLine;
         ctx.lineWidth = 4;
