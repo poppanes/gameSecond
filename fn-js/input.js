@@ -98,6 +98,23 @@ class GameInput extends InputHandler {
             game.menuKeyDown(code);
             return;
         }
+        // 结算画面按键（输入已锁，优先级最高）：空格/Enter 进入下一关 / Esc 返回主界面 / R 看广告复活 / D 看广告双倍
+        // 必须先于暂停分支——game over/CLEAR 时 enabled=false，Esc 若先走暂停分支会在结算画面上叠开暂停面板
+        if (!this.enabled) {
+            if (code === 'Space') {
+                game.restart('Space键');
+            } else if (code === 'Enter') {
+                game.confirmSettle();   // 通关画面/彩蛋结算：确认进入下一关（与空格/点击同效）
+            } else if (code === 'Escape') {
+                if (game.gameOver) { game.score = game._roundScoreBase; game._saveScore(); }   // 游戏结束弃局：与重试同口径，本关得分作废
+                game._backToMenu(game.gameOver ? 'menu' : 'home');   // 游戏结束 → 返回选关界面；通关画面 → 返回标题页
+            } else if (code === 'KeyR') {
+                game.requestAdRevive();
+            } else if (code === 'KeyD') {
+                game.requestAdDoubleScore();
+            }
+            return;
+        }
         // 暂停：Esc 键切换（游玩模式）；测试模式 P 归碰撞盒开关（走 testKeys，不触发暂停）
         if (game && game.mode !== 'menu' && !game.testMode) {
             if (code === 'Escape') { game.togglePause(); return; }
@@ -120,22 +137,6 @@ class GameInput extends InputHandler {
                 game.testKeyDown(code);
                 return;
             }
-        }
-        // 结算画面按键（输入已锁）：空格/Enter 进入下一关 / Esc 返回主界面 / R 看广告复活 / D 看广告双倍
-        if (!this.enabled) {
-            if (code === 'Space') {
-                game.restart('Space键');
-            } else if (code === 'Enter') {
-                game.confirmSettle();   // 通关画面/彩蛋结算：确认进入下一关（与空格/点击同效）
-            } else if (code === 'Escape') {
-                if (game.gameOver) { game.score = game._roundScoreBase; game._saveScore(); }   // 游戏结束弃局：与重试同口径，本关得分作废
-                game._backToMenu(game.gameOver ? 'menu' : 'home');   // 游戏结束 → 返回选关界面；通关画面 → 返回标题页
-            } else if (code === 'KeyR') {
-                game.requestAdRevive();
-            } else if (code === 'KeyD') {
-                game.requestAdDoubleScore();
-            }
-            return;
         }
         
         // 角色死亡链中（晕倒→倒地→躺平→消失）：禁用一切操作——移动已被 _startDeath 锁死，J/K 等动作键在此一并封死
